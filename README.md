@@ -1,4 +1,4 @@
-# CyberPass Core
+# CyberPass FOSS
 
 An offline-first Android password manager built with Kotlin and Jetpack Compose. 
 
