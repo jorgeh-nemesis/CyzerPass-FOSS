@@ -34,6 +34,6 @@ Mozilla Public License 2.0 (MPL-2.0), see `LICENSE` for details.
 ## Building
 
 ```bash
-git clone https://github.com/jorgeh-nemesis/CyberPass_Core_App.git
-cd CyberPass_Core_App
-./gradlew assembleDebug
+git clone [https://github.com/jorgeh-nemesis/CyberPass-FOSS.git](https://github.com/jorgeh-nemesis/CyberPass-FOSS.git)
+cd CyberPass-FOSS
+./gradlew assembleRelease
