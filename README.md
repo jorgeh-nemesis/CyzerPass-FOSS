@@ -6,19 +6,37 @@ CyberPass stores credentials in a local encrypted vault. The app operates comple
 
 ## Key Security Properties
 
-* **Zero Network Access:** `android.permission.INTERNET` is explicitly omitted from the manifest.
-* **Encryption:** Vault payload encrypted using AES-256-GCM.
-* **Key Derivation:** PBKDF2 with 600,000 iterations + local salt.
-* **Memory Safety:** Derived keys reside only in memory while unlocked and are zeroed out upon vault lock or process suspension.
-* **Verifiers:** The master password is never stored on disk; authentication relies solely on a PBKDF2 verifier digest.
-* **Biometrics:** Uses Android Keystore for hardware-bound cryptographic unlock.
-* **Hardening:** `FLAG_SECURE` enabled against screenshots/task previews; clipboard automatically cleared after 45 seconds (flagged sensitive on Android 13+).
-
+* **No network access:** `android.permission.INTERNET` is never declared.
+  The manifest requests no permissions at all; the merged manifest picks up
+  only `USE_BIOMETRIC` from androidx.biometric.
+* **Encryption:** Vault payload encrypted with AES-256-GCM — 128-bit
+  authentication tag, fresh 12-byte IV per operation.
+* **Key derivation:** PBKDF2-HMAC-SHA256 with a 16-byte `SecureRandom` salt,
+  at 600,000 iterations. Vaults created under earlier versions retain their
+  original iteration count so upgrades never lock anyone out.
+* **Key lifetime:** The derived key lives only in process memory while the
+  vault is unlocked and is released on lock or process suspension. The master
+  password is never written to disk and is held as a `CharArray`, not a
+  `String`.
+* **Key storage at rest:** Salt, iteration count, and unlock verifier live in
+  `EncryptedSharedPreferences`, wrapped by a hardware-bound Android Keystore
+  master key (AES256-SIV keys, AES256-GCM values).
+* **Biometrics:** Optional biometric unlock through Android Keystore.
+* **Hardening:** `FLAG_SECURE` blocks screenshots and task-switcher previews.
+  Clipboard clears 45 seconds after a copy, flagged sensitive on Android 13+.
+* **Backup exclusion:** The encrypted vault and secure preferences are
+  excluded from Android cloud backup.
+  
 ## Features
 
-* System-wide Android Autofill service.
+* System-wide autofill through Android's AutofillService, with local domain
+  matching for apps and browsers.
 * Encrypted local JSON export/import for manual backups.
-* Peer-to-peer credential transfer via camera/QR code.
+* QR code display for transferring an entry to another device by sight, with
+  no intermediary and no camera permission.
+* Entries for logins, payment cards, and notes, with favorites and an
+  optional monospace display for credentials.
+* English and Brazilian Portuguese interface.
 
 ## Maintainer
 
