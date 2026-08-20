@@ -113,7 +113,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.biometric)
-    implementation(libs.zxing.core)
+    implementation(libs.zxing.core) {
+        exclude(group = "io.opencensus")
+    }
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.google.gson)
