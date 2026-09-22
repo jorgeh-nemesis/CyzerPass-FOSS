@@ -1,4 +1,4 @@
-﻿import java.util.Properties
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -17,11 +17,11 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.cybercastle.cyberpass"
+    namespace = "com.cyzer.cyzerpass"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.cybercastle.cyberpass"
+        applicationId = "com.cyzer.cyzerpass"
         minSdk = 24
         targetSdk = 35
         versionCode = 3

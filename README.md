@@ -1,8 +1,8 @@
-# CyberPass FOSS
+# Cyzer Pass FOSS
 
 An offline-first Android password manager built with Kotlin and Jetpack Compose. 
 
-CyberPass stores credentials in a local encrypted vault. The app operates completely isolated from the network—no cloud syncing, no remote backup, and zero telemetry.
+Cyzer Pass stores credentials in a local encrypted vault. The app operates completely isolated from the network—no cloud syncing, no remote backup, and zero telemetry.
 
 ## Key Security Properties
 
@@ -40,10 +40,10 @@ CyberPass stores credentials in a local encrypted vault. The app operates comple
 
 ## Maintainer
 
-Developed and maintained by **Cyber Castle**.
+Developed and maintained by **Cyzer**.
 
-* Website: [cybercastle.dev](https://cybercastle.dev)
-* Source / Issues: [GitHub Repository](https://github.com/jorgeh-nemesis/CyberPass_Core_App)
+* Website: [cyzer.com.br](https://cyzer.com.br)
+* Source / Issues: [GitHub Repository](https://github.com/jorgeh-nemesis/CyzerPass-FOSS)
 
 ## License
 
@@ -52,6 +52,6 @@ Mozilla Public License 2.0 (MPL-2.0), see `LICENSE` for details.
 ## Building
 
 ```bash
-git clone [https://github.com/jorgeh-nemesis/CyberPass-FOSS.git](https://github.com/jorgeh-nemesis/CyberPass-FOSS.git)
-cd CyberPass-FOSS
+git clone [https://github.com/jorgeh-nemesis/CyzerPass-FOSS.git](https://github.com/jorgeh-nemesis/CyzerPass-FOSS.git)
+cd CyzerPass-FOSS
 ./gradlew assembleRelease

@@ -21,5 +21,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "CyberPass"
+rootProject.name = "CyzerPass"
 include(":app")

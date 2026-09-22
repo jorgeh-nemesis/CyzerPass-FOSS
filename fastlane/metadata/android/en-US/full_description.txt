@@ -1,4 +1,4 @@
-CyberPass FOSS is a fully offline, open-source Android password manager built
+Cyzer Pass FOSS is a fully offline, open-source Android password manager built
 with security and privacy at its core. Designed for total data autonomy, your
 vault never leaves your device.
 
@@ -23,6 +23,6 @@ Key Features:
   with monospace typography support.
 - Available in English and Brazilian Portuguese.
 
-CyberPass FOSS is built for users who demand privacy and ownership over their
+Cyzer Pass FOSS is built for users who demand privacy and ownership over their
 sensitive data. But also for those who want a practical no-fluff password
 manager that looks good and just works.

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">CyberPass</string>
+    <string name="app_name">Cyzer Pass</string>
     <string name="settings">Configurações</string>
     <string name="backup_database">Backup do banco de dados</string>
     <string name="restore_database">Restaurar banco de dados</string>
@@ -96,9 +96,9 @@
 
     <string name="clipboard_cleared">Área de transferência limpa</string>
 
-    <string name="autofill_unlock_title">Desbloquear CyberPass</string>
+    <string name="autofill_unlock_title">Desbloquear Cyzer Pass</string>
     <string name="autofill_pick_entry">Escolha uma entrada para preencher</string>
-    <string name="autofill_save_failed">Não foi possível salvar no CyberPass</string>
+    <string name="autofill_save_failed">Não foi possível salvar no Cyzer Pass</string>
 
     <string name="vault_load_error">Não foi possível ler seu cofre — ele pode estar corrompido</string>
     <string name="vault_save_error">Falha ao salvar as alterações</string>
