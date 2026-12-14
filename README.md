@@ -150,6 +150,14 @@ compatibility, AES-GCM round-trip and tamper detection) and vault schema
 migration (legacy categories to tags, whitespace normalization, tag limits,
 missing-field defaults, password-strength thresholds).
 
+## Icons
+
+The **Cyzer Suite Icons** source SVGs for this app live in
+[`assets/cyzer-suite-icons/`](assets/cyzer-suite-icons/):
+
+* `cyzer-pass-dark.svg` — dark variant used by the launcher icons
+* `cyzer-pass-transparent.svg` — transparent-background variant
+
 ## Maintainer
 
 Developed and maintained by **Cyzer**.
