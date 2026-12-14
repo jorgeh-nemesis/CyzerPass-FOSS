@@ -1,57 +1,162 @@
 # Cyzer Pass FOSS
 
-An offline-first Android password manager built with Kotlin and Jetpack Compose. 
+An offline-first Android password manager built with Kotlin and Jetpack Compose.
 
 Cyzer Pass stores credentials in a local encrypted vault. The app operates completely isolated from the network—no cloud syncing, no remote backup, and zero telemetry.
+
+Current version: **1.0.3** (versionCode 3) · Android 7.0+ (`minSdk 24`) · `targetSdk 36`.
 
 ## Key Security Properties
 
 * **No network access:** `android.permission.INTERNET` is never declared.
-  The manifest requests no permissions at all; the merged manifest picks up
-  only `USE_BIOMETRIC` from androidx.biometric.
-* **Encryption:** Vault payload encrypted with AES-256-GCM — 128-bit
-  authentication tag, fresh 12-byte IV per operation.
-* **Key derivation:** PBKDF2-HMAC-SHA256 with a 16-byte `SecureRandom` salt,
-  at 600,000 iterations. Vaults created under earlier versions retain their
-  original iteration count so upgrades never lock anyone out.
-* **Key lifetime:** The derived key lives only in process memory while the
-  vault is unlocked and is released on lock or process suspension. The master
-  password is never written to disk and is held as a `CharArray`, not a
-  `String`.
-* **Key storage at rest:** Salt, iteration count, and unlock verifier live in
-  `EncryptedSharedPreferences`, wrapped by a hardware-bound Android Keystore
-  master key (AES256-SIV keys, AES256-GCM values).
-* **Biometrics:** Optional biometric unlock through Android Keystore.
-* **Hardening:** `FLAG_SECURE` blocks screenshots and task-switcher previews.
-  Clipboard clears 45 seconds after a copy, flagged sensitive on Android 13+.
-* **Backup exclusion:** The encrypted vault and secure preferences are
-  excluded from Android cloud backup.
-  
+  Cyzer Pass declares no permissions of its own; the merged manifest only
+  adds `USE_BIOMETRIC` / `USE_FINGERPRINT` from androidx.biometric and an
+  app-scoped `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. There is no network
+  permission in the manifest.
+* **Encryption:** The vault payload is JSON encrypted with AES-256-GCM
+  (128-bit authentication tag, fresh 12-byte IV per operation).
+* **Key derivation:** PBKDF2-HMAC-SHA256 with a 16-byte `SecureRandom` salt.
+  New vaults use 600,000 iterations. A single derivation produces 64 bytes:
+  the first 32 are the AES key and the last 32 are an unlock verifier that is
+  *not* the encryption key. Legacy vaults created before this split are
+  migrated on the next successful unlock without re-encrypting the payload.
+* **Key lifetime:** The derived AES key lives only in process memory while the
+  vault is unlocked. It is cleared when the app goes to the background, after
+  15 minutes without user input, or when the user locks. External document
+  pickers (backup/restore) get a bounded 5-minute grace period so the vault
+  does not lock mid-flow. The master password is never written to disk; it
+  exists in Compose text state while being typed and in a wiped `CharArray`
+  during derivation.
+* **Key storage at rest:** Salt, iteration count, KDF version, the unlock
+  verifier, the failed-attempt counter, the lockout deadline, the biometric
+  flag, and the wrapped vault key live in `EncryptedSharedPreferences`,
+  wrapped by a hardware-bound Android Keystore master key (AES256-SIV keys,
+  AES256-GCM values).
+* **Biometrics:** Optional biometric unlock wraps the vault key with an
+  Android Keystore key that requires user authentication and is invalidated
+  when biometrics change. Toggling biometrics off, changing the master
+  password, or restoring a backup deletes the Keystore key and the wrapped
+  vault key.
+* **Brute-force resistance:** Five free master-password attempts, then
+  persisted exponential backoff (30 seconds, doubling, capped at 30 minutes).
+  The counter is shared between the lock screen and the autofill unlock screen
+  and survives process death.
+* **Hardening:** `FLAG_SECURE` blocks screenshots and task-switcher previews on
+  release builds (debug builds keep the opt-out for development captures).
+  Clipboard entries are flagged sensitive on Android 13+ and cleared after
+  45 seconds. Release builds are minified and resource-shrunk with R8.
+* **Backup exclusion:** Android auto-backup is disabled (`allowBackup=false`).
+  The data-extraction rules also exclude the vault and secure preferences from
+  device-to-device transfer. The only backups are explicit, user-created
+  encrypted archives.
+* **Crash-safe writes:** The vault is written to a temporary file, flushed and
+  `fsync`ed, the previous copy is kept as a `.bak`, and the temp file is
+  renamed into place. A corrupted write never leaves the user without a
+  recoverable copy.
+
+## Backups
+
+Manual backups are created from Settings. A v2 backup is a self-contained
+archive containing the KDF salt, iteration count, scheme version, non-secret
+verifier, and the encrypted vault payload, followed by a SHA-256 integrity
+trailer. Restoring requires the master password used when the backup was
+created. The archive is not signed or keyed; the trailer detects
+truncation/corruption, and the payload itself is GCM-authenticated.
+
+* Older v1 backups remain readable and are migrated on unlock.
+* Legacy v1 vaults refuse to create a backup until they have been migrated by
+  a successful password unlock, because the v1 header would contain the raw
+  AES key.
+* Backup payloads are capped at 64 MB, and restore refuses files larger than
+  80 MB before reading them.
+* Restore validates the checksum and header before touching persisted state,
+  rolls back on a failed write, silences biometric unlock (the wrapped key no
+  longer matches), and forces re-authentication.
+
+## QR codes
+
+Showing an entry's QR code is a plaintext, local visual transfer: the code
+contains the password itself. There is no encryption, no PIN, and no network
+involvement. Anyone who can see the screen and scan the code can read the
+password. The dialog states this explicitly.
+
 ## Features
 
-* System-wide autofill through Android's AutofillService, with local domain
-  matching for apps and browsers.
-* Encrypted local JSON export/import for manual backups.
-* QR code display for transferring an entry to another device by sight, with
-  no intermediary and no camera permission.
-* Entries for logins, payment cards, and notes, with favorites and an
-  optional monospace display for credentials.
-* English and Brazilian Portuguese interface.
+* System-wide autofill through Android's AutofillService, with local
+  domain/package matching. If no domain or app label can be matched, no
+  credentials are offered rather than falling back to the whole vault.
+* Logins and payment cards, plus free-form custom tags (renameable and
+  deletable) that appear as data-driven filter chips.
+* Cardholder, card number (masked in the list), expiry, and CVV, with per-field
+  copy actions.
+* Favorites, search, drag reordering by stable entry id, and undo after delete.
+* An empty-state that distinguishes an empty vault (add your first entry) from
+  a filter/search with no matches (one-tap *Clear filters*).
+* A lightweight offline password-strength hint plus an 8-character minimum on
+  new master passwords. Cyzer Pass does not generate passwords; generation
+  belongs to CyberGen.
+* Change the master password and toggle biometric unlock from Settings.
+* English and Brazilian Portuguese interface, switchable at runtime.
+* App lock on backgrounding and after 15 minutes of inactivity.
+
+## Project structure
+
+```
+app/src/main/java/com/cyzer/cyzerpass/
+  MainActivity.kt          Compose entry point, lock/unlock transition
+  MainViewModel.kt         Vault state, search/filter, persistence
+  LockScreen.kt            Master-password and biometric unlock
+  PasswordApp.kt           Main list, filters, dialogs, empty states
+  EntryCard.kt             Entry rows and copy/overflow actions
+  EntryDialog.kt           Add/edit sheet
+  SettingsBottomSheet.kt   Backup/restore, password change, biometrics, language
+  CryptoManager.kt         PBKDF2 key derivation, AES-GCM
+  PasswordRepository.kt    Encrypted vault load/save
+  BackupManager.kt         Self-contained backup archive
+  SecurePrefs.kt           EncryptedSharedPreferences wrapper
+  AppLockManager.kt        Background/idle lock triggers
+  LockoutManager.kt        Persisted exponential backoff
+  CyzerPassAutofillService.kt  Android AutofillService implementation
+```
+
+## Requirements
+
+* JDK 17
+* Android SDK with `compileSdk 37` and platform 36 installed
+* The bundled Gradle wrapper
+
+## Building
+
+```bash
+git clone https://github.com/jorgeh-nemesis/CyzerPass-FOSS.git
+cd CyzerPass-FOSS
+./gradlew assembleDebug      # debug build
+./gradlew assembleRelease    # release build (minified, R8)
+```
+
+Release signing is optional. Put `keystore.properties` and `release.keystore`
+in `app/` for a locally signed release; when they are absent (as on F-Droid's
+build servers) Gradle produces an unsigned release APK instead of failing, and
+the distributor signs it.
+
+## Testing
+
+```bash
+./gradlew test
+```
+
+Unit tests cover the crypto layer (key/verifier separation, PBKDF2 legacy
+compatibility, AES-GCM round-trip and tamper detection) and vault schema
+migration (legacy categories to tags, whitespace normalization, tag limits,
+missing-field defaults, password-strength thresholds).
 
 ## Maintainer
 
 Developed and maintained by **Cyzer**.
 
 * Website: [cyzer.com.br](https://cyzer.com.br)
-* Source / Issues: [GitHub Repository](https://github.com/jorgeh-nemesis/CyzerPass-FOSS)
+* Source / Issues: [GitHub Repository](https://github.com/jorgeh-nemesis/CyberPass-FOSS)
 
 ## License
 
 Mozilla Public License 2.0 (MPL-2.0), see `LICENSE` for details.
-
-## Building
-
-```bash
-git clone [https://github.com/jorgeh-nemesis/CyzerPass-FOSS.git](https://github.com/jorgeh-nemesis/CyzerPass-FOSS.git)
-cd CyzerPass-FOSS
-./gradlew assembleRelease
