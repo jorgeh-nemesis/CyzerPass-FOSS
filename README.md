@@ -155,7 +155,7 @@ missing-field defaults, password-strength thresholds).
 Developed and maintained by **Cyzer**.
 
 * Website: [cyzer.com.br](https://cyzer.com.br)
-* Source / Issues: [GitHub Repository](https://github.com/jorgeh-nemesis/CyberPass-FOSS)
+* Source / Issues: [GitHub Repository](https://github.com/jorgeh-nemesis/CyzerPass-FOSS)
 
 ## License
 
