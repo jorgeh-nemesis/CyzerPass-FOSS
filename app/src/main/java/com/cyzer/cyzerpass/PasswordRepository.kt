@@ -2,7 +2,6 @@ package com.cyzer.cyzerpass
 
 import android.content.Context
 import android.util.Log
-import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,7 +22,8 @@ class PasswordRepository(private val context: Context) {
     private val file: File
         get() = File(context.filesDir, fileName)
 
-    private val gson = Gson()
+    private val gson = VaultSerialization.gson
+    @Volatile
     private var encryptionKey: javax.crypto.SecretKey? = null
 
     fun setEncryptionKey(key: javax.crypto.SecretKey) {
@@ -43,7 +43,8 @@ class PasswordRepository(private val context: Context) {
             val encryptedData = file.readBytes()
             val json = CryptoManager.decrypt(encryptedData, key).toString(Charsets.UTF_8)
             val type = object : TypeToken<List<PasswordEntry>>() {}.type
-            LoadResult.Success(gson.fromJson(json, type) ?: emptyList())
+            val loaded = gson.fromJson<List<PasswordEntry>>(json, type) ?: emptyList()
+            LoadResult.Success(VaultSchema.migrate(loaded))
         } catch (e: Exception) {
             // Only log the exception type - never e.message/toString(), and
             // never the entries/decrypted payload. A garbled decrypt (wrong
@@ -59,7 +60,7 @@ class PasswordRepository(private val context: Context) {
         try {
             val json = gson.toJson(entries)
             val encrypted = CryptoManager.encrypt(json.toByteArray(Charsets.UTF_8), key)
-            file.writeBytes(encrypted)
+            SecureFile.writeAtomic(file, encrypted)
             SaveResult.Success
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save vault (${e.javaClass.simpleName})")

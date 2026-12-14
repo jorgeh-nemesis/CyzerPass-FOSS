@@ -1,12 +1,32 @@
 package com.cyzer.cyzerpass
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 
 // Reserved strictly for sensitive credentials, hashes, and branding accents.
 // Use MonoCredentialStyle (or this FontFamily directly) when rendering/editing
@@ -18,9 +38,33 @@ private val AppSansSerif = FontFamily.SansSerif
 // Apply to password/PIN fields, hashes, and other raw credential text.
 val MonoCredentialStyle = TextStyle(fontFamily = JetBrainsMono)
 
+/** Central palette so screens stop hardcoding hex literals. */
+object CyzerColors {
+    val Background = Color(0xFF111111)
+    val Surface = Color(0xFF1A1A1A)
+    val SurfaceElevated = Color(0xFF222222)
+    val SurfaceHighlight = Color(0xFF2A2A2A)
+    val Outline = Color(0xFF333333)
+    val Accent = Color(0xFF2EFC54)
+    val AccentSoft = Color(0x152EFC54)
+    val AccentBorder = Color(0x502EFC54)
+    val TextPrimary = Color(0xFFFFFFFF)
+    val TextSecondary = Color(0xFFB0B0B0)
+    val TextMuted = Color(0xFF8A8A8A)
+    val Warning = Color(0xFFFFC857)
+    val WarningSoft = Color(0x1AFFC857)
+    val Danger = Color(0xFFFF6B6B)
+}
+
 // Standard surface tone used across cards, dialogs, and settings rows for
 // consistent contrast against the near-black scaffold background.
-val SurfaceTone = Color(0xFF222222)
+val SurfaceTone = CyzerColors.SurfaceElevated
+
+val CyzerShapes = Shapes(
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp)
+)
 
 val AppTypography = Typography(
     displayLarge = TextStyle(fontFamily = AppSansSerif),
@@ -41,15 +85,21 @@ val AppTypography = Typography(
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF2EFC54),
+    primary = CyzerColors.Accent,
     onPrimary = Color.Black,
-    primaryContainer = Color(0xFF111111),
+    primaryContainer = CyzerColors.Background,
     onPrimaryContainer = Color.White,
     secondary = Color(0xFF00FF41),
-    background = Color(0xFF111111),
-    surface = SurfaceTone,
-    surfaceVariant = SurfaceTone,
-    onSurface = Color.White
+    background = CyzerColors.Background,
+    onBackground = CyzerColors.TextPrimary,
+    surface = CyzerColors.SurfaceElevated,
+    onSurface = CyzerColors.TextPrimary,
+    surfaceVariant = CyzerColors.SurfaceHighlight,
+    onSurfaceVariant = CyzerColors.TextSecondary,
+    outline = CyzerColors.Outline,
+    tertiary = CyzerColors.Warning,
+    error = CyzerColors.Danger,
+    onError = Color.Black
 )
 
 @Composable
@@ -59,6 +109,60 @@ fun CyzerPassTheme(
     MaterialTheme(
         colorScheme = DarkColorScheme,
         typography = AppTypography,
+        shapes = CyzerShapes,
         content = content
     )
+}
+
+/**
+ * Four-segment strength bar. This is a visual hint only; Cyzer Pass does not
+ * generate passwords.
+ */
+@Composable
+fun PasswordStrengthIndicator(password: String, modifier: Modifier = Modifier) {
+    val strength = PasswordStrengthMeter.evaluate(password)
+    val activeSegments = when (strength) {
+        PasswordStrength.WEAK -> 1
+        PasswordStrength.FAIR -> 2
+        PasswordStrength.GOOD -> 3
+        PasswordStrength.STRONG -> 4
+    }
+    val targetColor = when (strength) {
+        PasswordStrength.WEAK -> CyzerColors.Danger
+        PasswordStrength.FAIR -> CyzerColors.Warning
+        PasswordStrength.GOOD -> CyzerColors.Accent
+        PasswordStrength.STRONG -> CyzerColors.Accent
+    }
+    val color by animateColorAsState(targetValue = targetColor, animationSpec = tween(220), label = "strengthColor")
+    val labelRes = when (strength) {
+        PasswordStrength.WEAK -> R.string.strength_weak
+        PasswordStrength.FAIR -> R.string.strength_fair
+        PasswordStrength.GOOD -> R.string.strength_good
+        PasswordStrength.STRONG -> R.string.strength_strong
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            repeat(4) { index ->
+                val filled = index < activeSegments
+                val segmentColor = if (filled) color else CyzerColors.Outline
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(segmentColor)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.strength_label, stringResource(labelRes)),
+            color = color,
+            style = MaterialTheme.typography.bodySmall
+        )
+    }
 }

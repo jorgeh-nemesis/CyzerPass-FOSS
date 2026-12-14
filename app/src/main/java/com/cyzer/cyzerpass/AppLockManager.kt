@@ -21,8 +21,16 @@ import kotlinx.coroutines.launch
 object AppLockManager : DefaultLifecycleObserver {
     const val IDLE_TIMEOUT_MILLIS = 15 * 60 * 1000L
 
+    // Document pickers (SAF) launch a separate activity, which would
+    // otherwise background the app and lock the vault mid-flow. Suppression
+    // is time-bounded so a forgotten picker can't keep the key alive forever.
+    private const val PICKER_GRACE_MILLIS = 5 * 60 * 1000L
+
     private val scope = CoroutineScope(SupervisorJob())
     private var idleJob: Job? = null
+
+    @Volatile
+    private var pickerGraceUntil = 0L
 
     private val _lockRequested = MutableStateFlow(false)
     val lockRequested: StateFlow<Boolean> = _lockRequested
@@ -34,8 +42,14 @@ object AppLockManager : DefaultLifecycleObserver {
     override fun onStop(owner: LifecycleOwner) {
         // Fires once the last visible activity of the whole process has
         // stopped, i.e. the app truly left the foreground (not a rotation).
+        if (System.currentTimeMillis() < pickerGraceUntil) {
+            // An external picker is in front of us. pauseLocking() already
+            // scheduled a hard lock at the end of the grace window, so leave
+            // that job running instead of cancelling it here.
+            return
+        }
         idleJob?.cancel()
-        _lockRequested.value = true
+        requestLock()
     }
 
     override fun onStart(owner: LifecycleOwner) {
@@ -43,6 +57,26 @@ object AppLockManager : DefaultLifecycleObserver {
     }
 
     fun notifyUserInteraction() {
+        resetIdleTimer()
+    }
+
+    /** Call immediately before launching an external document picker. */
+    fun pauseLocking() {
+        pickerGraceUntil = System.currentTimeMillis() + PICKER_GRACE_MILLIS
+        idleJob?.cancel()
+        // Hard backstop: if the user never returns from the picker, lock at
+        // the end of the grace window instead of keeping the key alive.
+        idleJob = scope.launch {
+            delay(PICKER_GRACE_MILLIS)
+            if (System.currentTimeMillis() >= pickerGraceUntil) {
+                requestLock()
+            }
+        }
+    }
+
+    /** Call when the picker returns or is cancelled. */
+    fun resumeLocking() {
+        pickerGraceUntil = 0L
         resetIdleTimer()
     }
 
@@ -57,11 +91,20 @@ object AppLockManager : DefaultLifecycleObserver {
         resetIdleTimer()
     }
 
+    // Clear the cross-component key here, not only in the ViewModel. The
+    // autofill service can be the only live consumer of VaultSession (when
+    // AutofillUnlockActivity was used without MainActivity), and in that case
+    // no ViewModel collector exists to react to lockRequested.
+    private fun requestLock() {
+        VaultSession.clear()
+        _lockRequested.value = true
+    }
+
     private fun resetIdleTimer() {
         idleJob?.cancel()
         idleJob = scope.launch {
             delay(IDLE_TIMEOUT_MILLIS)
-            _lockRequested.value = true
+            requestLock()
         }
     }
 }

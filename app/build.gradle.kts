@@ -23,7 +23,7 @@ android {
     defaultConfig {
         applicationId = "com.cyzer.cyzerpass"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 3
         versionName = "1.0.3"
 
@@ -72,7 +72,8 @@ android {
             // with its own key. Locally / in your own CI (with keystore.properties
             // present) this still resolves to the fully signed config as before.
             signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") else null
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

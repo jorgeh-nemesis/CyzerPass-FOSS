@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -28,9 +30,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricPrompt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private const val TAG = "SettingsBottomSheet"
+
+// Hard ceiling for a backup we are willing to read into memory. The on-disk
+// vault is capped at 64 MB payload by BackupManager; allow header overhead.
+private const val MAX_RESTORE_FILE_BYTES = 80L * 1024L * 1024L
 
 @Composable
 fun SectionHeader(label: String) {
@@ -38,13 +47,13 @@ fun SectionHeader(label: String) {
         Text(
             text = label.uppercase(),
             style = TextStyle(
-                color = Color(0xFF555555),
+                color = Color(0xFF9E9E9E),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
             ),
             modifier = Modifier.padding(bottom = 4.dp),
         )
-        HorizontalDivider(color = Color(0xFF222222))
+        HorizontalDivider(color = Color(0xFF333333))
     }
 }
 
@@ -101,7 +110,7 @@ fun SettingsItem(
                     Text(
                         text = sublabel,
                         style = TextStyle(
-                            color = Color(0xFF555555),
+                            color = Color(0xFFAAAAAA),
                             fontSize = 11.sp
                         )
                     )
@@ -143,11 +152,13 @@ fun <T> ChipSelector(
                     Text(
                         text = label,
                         style = TextStyle(
-                            color = if (isSelected) Color(0xFF2EFC54) else Color(0xFF666666),
+                            color = if (isSelected) Color(0xFF2EFC54) else Color(0xFFB0B0B0),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
-                        )
+                        ),
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1
                     )
                 }
             }
@@ -164,8 +175,12 @@ fun SettingsBottomSheet(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val showChangePasswordDialog = remember { mutableStateOf(value = false) }
-    
+    var showChangePasswordDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingBackup by rememberSaveable { mutableStateOf(false) }
+    var pendingRestore by rememberSaveable { mutableStateOf(false) }
+    var isWorking by remember { mutableStateOf(false) }
+    var workingLabel by remember { mutableStateOf<String?>(null) }
+
     val biometricEnabled = remember { mutableStateOf(SecurePrefs.isBiometricEnabled(context)) }
 
     val bioPromptTitle = stringResource(R.string.biometric_prompt_title)
@@ -181,6 +196,8 @@ fun SettingsBottomSheet(
     val biometricInitErrorMsg = stringResource(R.string.biometric_init_error)
     val biometricDisabledMsg = stringResource(R.string.biometric_disabled)
     val activityNotFoundMsg = stringResource(R.string.activity_not_found)
+    val backingUpLabel = stringResource(R.string.backing_up)
+    val restoringLabel = stringResource(R.string.restoring)
 
     fun toggleBiometric(enabled: Boolean) {
         if (enabled) {
@@ -244,7 +261,12 @@ fun SettingsBottomSheet(
                 Toast.makeText(context, biometricInitErrorMsg.format(e.javaClass.simpleName), Toast.LENGTH_SHORT).show()
             }
         } else {
+            // Drop both the Keystore key and the wrapped vault key. Leaving
+            // either behind keeps a stale unlock path around.
             SecurePrefs.setBiometricEnabled(context, false)
+            SecurePrefs.saveEncryptedKey(context, ByteArray(0))
+            runCatching { SecurityManager.deleteBiometricKey() }
+                .onFailure { Log.e(TAG, "Failed to delete biometric key (${it.javaClass.simpleName})") }
             biometricEnabled.value = false
             Toast.makeText(context, biometricDisabledMsg, Toast.LENGTH_SHORT).show()
         }
@@ -253,11 +275,13 @@ fun SettingsBottomSheet(
     val languageFlow = LanguageManager.getLanguageFlow(context)
     val currentLanguage by languageFlow.collectAsState(initial = LanguageManager.LANGUAGE_DEFAULT)
 
-    if (showChangePasswordDialog.value) {
+    if (showChangePasswordDialog) {
         ChangePasswordDialog(
-            onDismiss = { showChangePasswordDialog.value = false },
+            onDismiss = { showChangePasswordDialog = false },
             onSuccess = {
-                // Success is handled inside the dialog or by re-loading entries
+                // changeMasterPassword disables biometrics (the wrapped key no
+                // longer matches), so reflect that immediately in the switch.
+                biometricEnabled.value = false
             },
             viewModel = viewModel
         )
@@ -266,47 +290,144 @@ fun SettingsBottomSheet(
     val backupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
-        if (uri != null) {
-            val success = try {
-                val backup = BackupManager.createBackup(context)
-                if (backup != null) {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(backup)
+        AppLockManager.resumeLocking()
+        if (uri == null) {
+            // User backed out of the picker: not a failure.
+            return@rememberLauncherForActivityResult
+        }
+        coroutineScope.launch {
+            isWorking = true
+            workingLabel = backingUpLabel
+            val success = withContext(Dispatchers.IO) {
+                VaultWriteLock.mutex.withLock {
+                    try {
+                        val backup = BackupManager.createBackup(context)
+                        if (backup == null) {
+                            false
+                        } else {
+                            context.contentResolver.openOutputStream(uri)?.use { out ->
+                                out.write(backup)
+                                out.flush()
+                                true
+                            } ?: false
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Backup failed (${e.javaClass.simpleName})")
+                        false
                     }
-                    true
-                } else false
-            } catch (e: Exception) {
-                Log.e(TAG, "Backup failed (${e.javaClass.simpleName})")
-                false
+                }
             }
+            isWorking = false
+            workingLabel = null
             onBackupComplete(success)
-        } else {
-            onBackupComplete(false)
         }
     }
 
     val restoreLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) {
-            val success = try {
-                val bytes = context.contentResolver.openInputStream(uri)?.use { `in` -> `in`.readBytes() }
-                if (bytes != null && BackupManager.restoreBackup(context, bytes)) {
-                    // The vault's key/salt just changed underneath the current
-                    // session, so force re-authentication against the restored data.
-                    viewModel.lock()
-                    true
-                } else {
-                    false
+        AppLockManager.resumeLocking()
+        if (uri == null) {
+            return@rememberLauncherForActivityResult
+        }
+        coroutineScope.launch {
+            isWorking = true
+            workingLabel = restoringLabel
+            val success = withContext(Dispatchers.IO) {
+                VaultWriteLock.mutex.withLock {
+                    try {
+                        val tooLarge = runCatching {
+                            context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
+                        }.getOrNull()?.let { it > MAX_RESTORE_FILE_BYTES } == true
+                        if (tooLarge) {
+                            Log.e(TAG, "Restore rejected: file exceeds size cap")
+                            false
+                        } else {
+                            val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                                readWithCap(input, MAX_RESTORE_FILE_BYTES)
+                            }
+                            if (bytes != null && BackupManager.restoreBackup(context, bytes)) {
+                                // The vault's key/salt just changed underneath the
+                                // current session, so force re-authentication.
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Restore failed (${e.javaClass.simpleName})")
+                        false
+                    }
                 }
-            } catch (e: Exception) {
-                Log.e(TAG, "Restore failed (${e.javaClass.simpleName})")
-                false
+            }
+            isWorking = false
+            workingLabel = null
+            if (success) {
+                viewModel.lock()
             }
             onRestoreComplete(success)
-        } else {
-            onRestoreComplete(false)
         }
+    }
+
+    if (isWorking) {
+        AlertDialog(
+            onDismissRequest = {},
+            confirmButton = {},
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text(workingLabel ?: "")
+                }
+            }
+        )
+    }
+
+    if (pendingBackup) {
+        AlertDialog(
+            onDismissRequest = { pendingBackup = false },
+            title = { Text(stringResource(R.string.backup_warning_title)) },
+            text = { Text(stringResource(R.string.backup_warning_msg)) },
+            confirmButton = {
+                Button(onClick = {
+                    pendingBackup = false
+                    AppLockManager.pauseLocking()
+                    backupLauncher.launch("cyzerpass_backup.enc")
+                }) {
+                    Text(stringResource(R.string.continue_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingBackup = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (pendingRestore) {
+        AlertDialog(
+            onDismissRequest = { pendingRestore = false },
+            title = { Text(stringResource(R.string.restore_confirm_title)) },
+            text = { Text(stringResource(R.string.restore_confirm_msg)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingRestore = false
+                        AppLockManager.pauseLocking()
+                        restoreLauncher.launch("application/octet-stream")
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(stringResource(R.string.continue_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestore = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 
     Column(
@@ -329,18 +450,18 @@ fun SettingsBottomSheet(
             label = stringResource(R.string.backup_database),
             sublabel = stringResource(R.string.export_data_sublabel),
             icon = Icons.Default.Save,
-            onClick = { backupLauncher.launch("cyzerpass_backup.enc") }
+            onClick = { pendingBackup = true }
         )
         SettingsItem(
             label = stringResource(R.string.restore_database),
             sublabel = stringResource(R.string.import_data_sublabel),
             icon = Icons.Default.Restore,
-            onClick = { restoreLauncher.launch("application/octet-stream") }
+            onClick = { pendingRestore = true }
         )
         SettingsItem(
             label = stringResource(R.string.change_master_password),
             icon = Icons.Default.Lock,
-            onClick = { showChangePasswordDialog.value = true }
+            onClick = { showChangePasswordDialog = true }
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -370,18 +491,33 @@ fun SettingsBottomSheet(
         SectionHeader(stringResource(R.string.section_language))
         ChipSelector(
             options = listOf(
-                LanguageManager.LANGUAGE_DEFAULT to "🇺🇸 English",
-                LanguageManager.LANGUAGE_PORTUGUESE to "🇧🇷 Português"
+                LanguageManager.LANGUAGE_DEFAULT to "🇺🇸 ${stringResource(R.string.language_english)}",
+                LanguageManager.LANGUAGE_PORTUGUESE to "🇧🇷 ${stringResource(R.string.language_portuguese)}"
             ),
             selectedOption = currentLanguage,
             onOptionSelected = { lang ->
-                coroutineScope.launch { 
+                coroutineScope.launch {
                     LanguageManager.setLanguage(context, lang)
                     LanguageManager.applyLanguage(lang)
                 }
             }
         )
-        
+
         Spacer(modifier = Modifier.height(32.dp))
     }
+}
+
+/** Reads at most [cap] bytes, returning null if the stream is larger. */
+private fun readWithCap(input: java.io.InputStream, cap: Long): ByteArray? {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8 * 1024)
+    var total = 0L
+    while (true) {
+        val read = input.read(buffer)
+        if (read < 0) break
+        total += read
+        if (total > cap) return null
+        out.write(buffer, 0, read)
+    }
+    return out.toByteArray()
 }

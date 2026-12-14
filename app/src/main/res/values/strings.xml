@@ -5,11 +5,6 @@
     <string name="restore_database">Restore database</string>
     <string name="change_master_password">Change master password</string>
     <string name="close">Close</string>
-    <string name="theme">Theme</string>
-    <string name="theme_system">System</string>
-    <string name="theme_light">Light</string>
-    <string name="theme_dark">Dark</string>
-    <string name="language">Language</string>
     <string name="language_english">English</string>
     <string name="language_portuguese">Portuguese (Brazil)</string>
     <string name="no_passwords_yet">No passwords yet.\nTap + to add one.</string>
@@ -22,6 +17,7 @@
     <string name="create_master_password">Create Master Password</string>
     <string name="enter_master_password">Enter Master Password</string>
     <string name="master_password">Master Password</string>
+    <string name="confirm_master_password">Confirm Master Password</string>
     <string name="create">Create</string>
     <string name="unlock">Unlock</string>
     <string name="biometric_decryption_failed">Biometric decryption failed</string>
@@ -41,24 +37,25 @@
     <string name="confirm_new_password">Confirm new password</string>
     <string name="passwords_do_not_match">New passwords do not match</string>
     <string name="password_empty">New password cannot be empty</string>
+    <string name="password_too_short">Password must be at least %1$d characters</string>
     <string name="changing">Changing&#8230;</string>
     <string name="change">Change</string>
     <string name="incorrect_password">Current password is incorrect</string>
+    <string name="lockout_wait">Too many attempts. Try again in %1$d s</string>
     <string name="username_copied">Username copied</string>
     <string name="category">Category</string>
     <string name="section_data">DATA</string>
     <string name="section_security">SECURITY</string>
     <string name="section_language">LANGUAGE</string>
+    <string name="section_details">Details</string>
+    <string name="section_credentials">Credentials</string>
+    <string name="section_card">Card details</string>
     <string name="biometric_sublabel">Fingerprint</string>
     <string name="export_data_sublabel">Export local data</string>
     <string name="import_data_sublabel">Import previous backup</string>
-    <string name="share_securely">Share Entry Securely</string>
     <string name="biometric_unlock">Biometric Unlock</string>
     <string name="unlock_with_biometrics">Unlock with Biometrics</string>
     <string name="search">Search</string>
-    <string name="generate_qr">Generate QR Code</string>
-    <string name="qr_instructions">Enter a 4-digit PIN to encrypt the QR code. The receiver will need this PIN.</string>
-    <string name="pin_label">4-digit PIN</string>
     <string name="biometric_prompt_title">Biometric Login</string>
     <string name="biometric_prompt_subtitle">Log in using your biometric credential</string>
     <string name="biometric_negative_button">Use master password</string>
@@ -77,27 +74,67 @@
     <string name="activity_not_found">Activity not found</string>
 
     <string name="no_results_found">No results found</string>
+    <string name="clear_filters">Clear filters</string>
     <string name="drag_to_reorder">Drag to reorder</string>
     <string name="copy_username">Copy username</string>
     <string name="copy_password">Copy password</string>
     <string name="edit">Edit</string>
-    <string name="share_via_qr">Share via QR</string>
+    <string name="show_qr">Show QR code</string>
     <string name="delete">Delete</string>
     <string name="toggle_favorite">Toggle favorite</string>
-    <string name="show_favorites">Show favorites</string>
+    <string name="favorite">Favorite</string>
     <string name="toggle_reorder_mode">Toggle Reorder Mode</string>
     <string name="error_generating_qr">Error generating QR</string>
+
+    <string name="qr_title">Password QR</string>
+    <string name="qr_warning">Anyone who scans this can read the password.</string>
+    <string name="qr_code">QR code</string>
 
     <string name="category_all">All</string>
     <string name="category_logins">Logins</string>
     <string name="category_cards">Cards</string>
-    <string name="category_notes">Notes</string>
     <string name="category_favorites">Favorites</string>
+    <string name="category_custom_option">Custom&#8230;</string>
+    <string name="tag_name">Custom tag</string>
+    <string name="tag_create">Create "%1$s"</string>
+    <string name="tag_too_long">Tags are limited to %1$d characters</string>
+    <string name="manage_tag">Manage tag</string>
+    <string name="rename_tag">Rename tag</string>
+    <string name="delete_tag">Delete tag</string>
+    <string name="delete_tag_msg">Remove the tag "%1$s" from all entries? The entries themselves are kept.</string>
 
-    <string name="clipboard_cleared">Clipboard cleared</string>
+    <string name="card_holder">Cardholder name</string>
+    <string name="card_number">Card number</string>
+    <string name="card_expiry">Expiry (MM/YY)</string>
+    <string name="card_cvv">CVV</string>
+    <string name="copy_card_number">Copy card number</string>
+    <string name="copy_card_expiry">Copy expiry</string>
+    <string name="copy_card_cvv">Copy CVV</string>
+    <string name="more_actions">More actions</string>
+    <string name="card_number_copied">Card number copied</string>
+    <string name="card_expiry_copied">Expiry copied</string>
+    <string name="card_cvv_copied">CVV copied</string>
+
+    <string name="strength_label">Strength: %1$s</string>
+    <string name="strength_weak">Weak</string>
+    <string name="strength_fair">Fair</string>
+    <string name="strength_good">Good</string>
+    <string name="strength_strong">Strong</string>
+
+    <string name="undo">Undo</string>
+    <string name="entry_deleted">Entry deleted</string>
+    <string name="backup_warning_title">Back up encrypted vault</string>
+    <string name="backup_warning_msg">The backup is encrypted and can only be restored with your master password. Store it somewhere safe.</string>
+    <string name="restore_confirm_title">Restore backup?</string>
+    <string name="restore_confirm_msg">This replaces your current vault with the selected backup. Your current data will be overwritten.</string>
+    <string name="continue_action">Continue</string>
+    <string name="backing_up">Backing up&#8230;</string>
+    <string name="restoring">Restoring&#8230;</string>
+
 
     <string name="autofill_unlock_title">Unlock Cyzer Pass</string>
     <string name="autofill_pick_entry">Choose an entry to fill</string>
+    <string name="autofill_no_matches">No matching entries</string>
     <string name="autofill_save_failed">Couldn\'t save to Cyzer Pass</string>
 
     <string name="vault_load_error">Could not read your vault — it may be corrupted</string>

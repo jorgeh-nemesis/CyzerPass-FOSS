@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Fully offline autofill service: it never makes a network call, matching
@@ -86,12 +87,13 @@ class CyzerPassAutofillService : AutofillService() {
 
     private fun matchEntries(entries: List<PasswordEntry>, target: AutofillTarget): List<PasswordEntry> {
         val needle = (target.webDomain ?: appLabel(target.appPackage))?.lowercase()
-        if (needle.isNullOrBlank()) return entries
-        val filtered = entries.filter { entry ->
+        // No domain/label to match against: offer nothing rather than every
+        // saved credential. Filling the wrong account is worse than no fill.
+        if (needle.isNullOrBlank()) return emptyList()
+        return entries.filter { entry ->
             val title = entry.title.lowercase()
             title.contains(needle) || needle.contains(title)
         }
-        return filtered.ifEmpty { entries }
     }
 
     private fun appLabel(packageName: String?): String? {
@@ -153,29 +155,36 @@ class CyzerPassAutofillService : AutofillService() {
         }
 
         serviceScope.launch {
-            val repo = PasswordRepository(applicationContext)
-            repo.setEncryptionKey(key)
-            val entries = when (val result = repo.loadEntries()) {
-                is LoadResult.Success -> result.entries.toMutableList()
-                is LoadResult.Failure -> {
-                    // Do NOT fall back to an empty list here - saving it would
-                    // overwrite the real vault with just this one new entry.
-                    Log.e(TAG, "Failed to load vault before autofill save (${result.error.javaClass.simpleName})")
-                    callback.onFailure(getString(R.string.autofill_save_failed))
-                    return@launch
+            VaultWriteLock.mutex.withLock {
+                val repo = PasswordRepository(applicationContext)
+                repo.setEncryptionKey(key)
+                val entries = when (val result = repo.loadEntries()) {
+                    is LoadResult.Success -> result.entries.toMutableList()
+                    is LoadResult.Failure -> {
+                        // Do NOT fall back to an empty list here - saving it would
+                        // overwrite the real vault with just this one new entry.
+                        Log.e(TAG, "Failed to load vault before autofill save (${result.error.javaClass.simpleName})")
+                        callback.onFailure(getString(R.string.autofill_save_failed))
+                        return@withLock
+                    }
                 }
-            }
-            entries.add(
-                PasswordEntry(
-                    title = target.webDomain ?: appLabel(target.appPackage) ?: getString(R.string.app_name),
-                    username = username.orEmpty(),
-                    password = password,
-                    category = VaultCategories.LOGINS
+                entries.add(
+                    PasswordEntry(
+                        title = target.webDomain ?: appLabel(target.appPackage) ?: getString(R.string.app_name),
+                        username = username.orEmpty(),
+                        password = password,
+                        category = VaultCategories.LOGINS
+                    )
                 )
-            )
-            when (repo.saveEntries(entries)) {
-                is SaveResult.Success -> callback.onSuccess()
-                is SaveResult.Failure -> callback.onFailure(getString(R.string.autofill_save_failed))
+                when (repo.saveEntries(entries)) {
+                    is SaveResult.Success -> {
+                        // Tell the open UI to re-read the vault so its next save
+                        // can't overwrite this new entry with a stale snapshot.
+                        VaultEvents.notifyChanged()
+                        callback.onSuccess()
+                    }
+                    is SaveResult.Failure -> callback.onFailure(getString(R.string.autofill_save_failed))
+                }
             }
         }
     }

@@ -1,63 +1,102 @@
 package com.cyzer.cyzerpass
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PasswordApp(viewModel: MainViewModel) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
+    val allEntries by viewModel.allEntries.collectAsStateWithLifecycle()
+    val customTags by viewModel.customTags.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val categoryFilter by viewModel.categoryFilter.collectAsStateWithLifecycle()
     val vaultError by viewModel.vaultError.collectAsStateWithLifecycle()
 
-    val showAddDialog = remember { mutableStateOf(false) }
-    val showSettings = remember { mutableStateOf(false) }
-    var isReorderMode by remember { mutableStateOf(false) }
-    var isSearching by remember { mutableStateOf(false) }
-    
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var isReorderMode by rememberSaveable { mutableStateOf(false) }
+    var isSearching by rememberSaveable { mutableStateOf(false) }
+    var managingTag by remember { mutableStateOf<CustomTag?>(null) }
+
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
+    val searchFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
     val editingEntry = remember { mutableStateOf<PasswordEntry?>(null) }
     val sharingEntry = remember { mutableStateOf<PasswordEntry?>(null) }
     val entryToDelete = remember { mutableStateOf<PasswordEntry?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    LaunchedEffect(isSearching) {
+        if (isSearching) {
+            delay(120)
+            searchFocusRequester.requestFocus()
+        } else {
+            keyboardController?.hide()
+        }
+    }
+
     val passwordCopiedMsg = stringResource(R.string.password_copied)
     val usernameCopiedMsg = stringResource(R.string.username_copied)
+    val cardNumberCopiedMsg = stringResource(R.string.card_number_copied)
+    val cardExpiryCopiedMsg = stringResource(R.string.card_expiry_copied)
+    val cardCvvCopiedMsg = stringResource(R.string.card_cvv_copied)
     val backupSuccessMsg = stringResource(R.string.backup_successful)
     val backupFailedMsg = stringResource(R.string.backup_failed)
     val restoreSuccessMsg = stringResource(R.string.restore_successful)
     val restoreFailedMsg = stringResource(R.string.restore_failed)
     val vaultLoadErrorMsg = stringResource(R.string.vault_load_error)
     val vaultSaveErrorMsg = stringResource(R.string.vault_save_error)
+    val entryDeletedMsg = stringResource(R.string.entry_deleted)
+    val undoMsg = stringResource(R.string.undo)
 
     LaunchedEffect(vaultError) {
         val message = when (vaultError) {
@@ -72,65 +111,82 @@ fun PasswordApp(viewModel: MainViewModel) {
     }
 
     val lazyListState = rememberLazyListState()
+    val currentEntries by rememberUpdatedState(entries)
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        viewModel.moveEntry(from.index, to.index)
+        // Indices refer to the *visible* (possibly filtered) list, so resolve
+        // them to stable entry ids before touching the full vault.
+        val fromEntry = currentEntries.getOrNull(from.index)
+        val toEntry = currentEntries.getOrNull(to.index)
+        if (fromEntry != null && toEntry != null) {
+            viewModel.moveEntry(fromEntry.id, toEntry.id)
+        }
     }
 
     Scaffold(
-        containerColor = Color(0xFF111111),
+        containerColor = CyzerColors.Background,
         topBar = {
             Column {
                 TopAppBar(
                     title = {
-                        if (isSearching) {
-                            TextField(
-                                value = searchQuery,
-                                onValueChange = { viewModel.setSearchQuery(it) },
-                                placeholder = { 
+                        AnimatedContent(
+                            targetState = isSearching,
+                            transitionSpec = {
+                                fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                            },
+                            label = "searchTransition"
+                        ) { searching ->
+                            if (searching) {
+                                TextField(
+                                    value = searchQuery,
+                                    onValueChange = { viewModel.setSearchQuery(it) },
+                                    placeholder = {
+                                        Text(
+                                            stringResource(R.string.search),
+                                            color = CyzerColors.TextPrimary.copy(alpha = 0.7f)
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(searchFocusRequester),
+                                    singleLine = true,
+                                    colors = TextFieldDefaults.colors(
+                                        focusedContainerColor = Color.Transparent,
+                                        unfocusedContainerColor = Color.Transparent,
+                                        disabledContainerColor = Color.Transparent,
+                                        focusedTextColor = CyzerColors.TextPrimary,
+                                        unfocusedTextColor = CyzerColors.TextPrimary,
+                                        cursorColor = CyzerColors.Accent,
+                                        focusedIndicatorColor = Color.Transparent,
+                                        unfocusedIndicatorColor = Color.Transparent
+                                    )
+                                )
+                            } else {
+                                Row {
                                     Text(
-                                        stringResource(R.string.search),
-                                        color = Color.White.copy(alpha = 0.7f)
-                                    ) 
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    disabledContainerColor = Color.Transparent,
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White,
-                                    cursorColor = Color(0xFF2EFC54),
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent
-                                )
-                            )
-                        } else {
-                            Row {
-                                Text(
-                                    text = "Cyzer",
-                                    style = TextStyle(
-                                        color = Color.White,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 20.sp
+                                        text = "Cyzer",
+                                        style = TextStyle(
+                                            color = CyzerColors.TextPrimary,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 20.sp
+                                        )
                                     )
-                                )
-                                Text(
-                                    text = "Pass",
-                                    style = TextStyle(
-                                        color = Color(0xFF2EFC54),
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 20.sp
+                                    Text(
+                                        text = "Pass",
+                                        style = TextStyle(
+                                            color = CyzerColors.Accent,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 20.sp
+                                        )
                                     )
-                                )
+                                }
                             }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color(0xFF111111),
-                        titleContentColor = Color.White
+                        containerColor = CyzerColors.Background,
+                        titleContentColor = CyzerColors.TextPrimary
                     ),
                     actions = {
                         IconButton(onClick = {
@@ -140,7 +196,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                             Icon(
                                 if (isSearching) Icons.Default.Close else Icons.Default.Search,
                                 contentDescription = stringResource(R.string.search),
-                                tint = Color.White
+                                tint = CyzerColors.TextPrimary
                             )
                         }
                         IconButton(
@@ -149,107 +205,149 @@ fun PasswordApp(viewModel: MainViewModel) {
                             Icon(
                                 Icons.Default.Reorder,
                                 contentDescription = stringResource(R.string.toggle_reorder_mode),
-                                tint = if (isReorderMode) Color(0xFF2EFC54) else Color.White
+                                tint = if (isReorderMode) CyzerColors.Accent else CyzerColors.TextPrimary
                             )
                         }
-                        IconButton(onClick = { showSettings.value = true }) {
+                        IconButton(onClick = { showSettings = true }) {
                             Icon(
                                 Icons.Default.Settings,
                                 contentDescription = stringResource(R.string.settings),
-                                tint = Color.White
+                                tint = CyzerColors.TextPrimary
                             )
                         }
                     }
                 )
                 CategoryFilterRow(
                     selected = categoryFilter,
-                    onSelected = { viewModel.setCategoryFilter(it) }
+                    customTags = customTags,
+                    onSelected = { viewModel.setCategoryFilter(it) },
+                    onManageTag = { managingTag = it }
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                snackbarHostState,
+                modifier = Modifier.navigationBarsPadding()
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { showAddDialog.value = true },
+                onClick = { showAddDialog = true },
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.navigationBarsPadding()
             ) {
                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_entry))
             }
         }
     ) { padding: PaddingValues ->
-        if (entries.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = if (searchQuery.isNotEmpty()) stringResource(R.string.no_results_found) else stringResource(R.string.no_passwords_yet),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+        AnimatedContent(
+            targetState = entries.isEmpty(),
+            transitionSpec = {
+                fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+            },
+            label = "emptyStateTransition"
+        ) { isEmpty ->
+            if (isEmpty) {
+                EmptyState(
+                    isFiltered = allEntries.isNotEmpty(),
+                    padding = padding,
+                    onAdd = { showAddDialog = true },
+                    onClearFilters = {
+                        isSearching = false
+                        viewModel.setSearchQuery("")
+                        viewModel.setCategoryFilter(CategoryFilter.All)
+                    },
+                    modifier = Modifier.fillMaxSize()
                 )
-            }
-        } else {
-            LazyColumn(
-                state = lazyListState,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxSize()
-                    .padding(padding)
-            ) {
-                itemsIndexed(entries, key = { _, item -> item.id }) { _, entry ->
-                    ReorderableItem(reorderableLazyListState, key = entry.id) { isDragging ->
-                        val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp)
-                        EntryCard(
-                            entry = entry,
-                            onEdit = { editingEntry.value = entry },
-                            onDelete = { entryToDelete.value = entry },
-                            onCopy = {
-                                ClipboardGuard.copySensitive(
-                                    scope = scope,
-                                    clipboard = clipboard,
-                                    label = "password",
-                                    text = entry.password
-                                )
-                                Toast.makeText(context, passwordCopiedMsg, Toast.LENGTH_SHORT).show()
-                            },
-                            onCopyUsername = {
-                                ClipboardGuard.copySensitive(
-                                    scope = scope,
-                                    clipboard = clipboard,
-                                    label = "username",
-                                    text = entry.username
-                                )
-                                Toast.makeText(context, usernameCopiedMsg, Toast.LENGTH_SHORT).show()
-                            },
-                            onShare = { sharingEntry.value = entry },
-                            showDragHandle = isReorderMode,
-                            dragHandleModifier = if (isReorderMode) Modifier.draggableHandle() else Modifier,
-                            modifier = Modifier.shadow(elevation)
-                        )
+            } else {
+                LazyColumn(
+                    state = lazyListState,
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = 8.dp,
+                        end = 16.dp,
+                        bottom = 88.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize()
+                        .padding(padding)
+                ) {
+                    itemsIndexed(entries, key = { _, item -> item.id }) { _, entry ->
+                        // Skip placement animation while dragging so it doesn't
+                        // fight the reorder library.
+                        val itemModifier = if (isReorderMode) Modifier else Modifier.animateItem()
+                        ReorderableItem(reorderableLazyListState, key = entry.id) { isDragging ->
+                            val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp)
+                            EntryCard(
+                                entry = entry,
+                                onEdit = { editingEntry.value = entry },
+                                onDelete = { entryToDelete.value = entry },
+                                onCopy = {
+                                    ClipboardGuard.copySensitive(
+                                        scope = scope,
+                                        clipboard = clipboard,
+                                        label = "password",
+                                        text = entry.password
+                                    )
+                                    Toast.makeText(context, passwordCopiedMsg, Toast.LENGTH_SHORT).show()
+                                },
+                                onCopyUsername = {
+                                    ClipboardGuard.copySensitive(
+                                        scope = scope,
+                                        clipboard = clipboard,
+                                        label = "username",
+                                        text = entry.username
+                                    )
+                                    Toast.makeText(context, usernameCopiedMsg, Toast.LENGTH_SHORT).show()
+                                },
+                                onCopyCardNumber = {
+                                    ClipboardGuard.copySensitive(
+                                        scope = scope,
+                                        clipboard = clipboard,
+                                        label = "card number",
+                                        text = entry.cardNumber
+                                    )
+                                    Toast.makeText(context, cardNumberCopiedMsg, Toast.LENGTH_SHORT).show()
+                                },
+                                onCopyCardExpiry = {
+                                    ClipboardGuard.copySensitive(
+                                        scope = scope,
+                                        clipboard = clipboard,
+                                        label = "card expiry",
+                                        text = entry.cardExpiry
+                                    )
+                                    Toast.makeText(context, cardExpiryCopiedMsg, Toast.LENGTH_SHORT).show()
+                                },
+                                onCopyCardCvv = {
+                                    ClipboardGuard.copySensitive(
+                                        scope = scope,
+                                        clipboard = clipboard,
+                                        label = "card cvv",
+                                        text = entry.cardCvv
+                                    )
+                                    Toast.makeText(context, cardCvvCopiedMsg, Toast.LENGTH_SHORT).show()
+                                },
+                                onShare = { sharingEntry.value = entry },
+                                showDragHandle = isReorderMode,
+                                dragHandleModifier = if (isReorderMode) Modifier.draggableHandle() else Modifier,
+                                modifier = itemModifier.shadow(elevation)
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
-    if (showAddDialog.value) {
+    if (showAddDialog) {
         EntryDialog(
-            onDismiss = { showAddDialog.value = false },
-            onSave = { title, username, password, notes, category, isFavorite ->
-                viewModel.addEntry(
-                    PasswordEntry(
-                        title = title,
-                        username = username,
-                        password = password,
-                        notes = notes,
-                        category = category,
-                        isFavorite = isFavorite
-                    )
-                )
-                showAddDialog.value = false
+            onDismiss = { showAddDialog = false },
+            existingTags = customTags.map { it.label },
+            onSave = { entry ->
+                viewModel.addEntry(entry)
+                showAddDialog = false
             }
         )
     }
@@ -258,40 +356,30 @@ fun PasswordApp(viewModel: MainViewModel) {
         EntryDialog(
             onDismiss = { editingEntry.value = null },
             initialEntry = editingEntry.value,
-            onSave = { title, username, password, notes, category, isFavorite ->
-                editingEntry.value?.let { entry ->
-                    viewModel.updateEntry(
-                        entry.copy(
-                            title = title,
-                            username = username,
-                            password = password,
-                            notes = notes,
-                            category = category,
-                            isFavorite = isFavorite
-                        )
-                    )
-                }
+            existingTags = customTags.map { it.label },
+            onSave = { entry ->
+                viewModel.updateEntry(entry)
                 editingEntry.value = null
             }
         )
     }
 
-    if (showSettings.value) {
+    if (showSettings) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
-            onDismissRequest = { showSettings.value = false },
+            onDismissRequest = { showSettings = false },
             sheetState = sheetState
         ) {
             SettingsBottomSheet(
                 viewModel = viewModel,
                 onBackupComplete = { success: Boolean ->
-                    showSettings.value = false
+                    showSettings = false
                     scope.launch {
                         snackbarHostState.showSnackbar(if (success) backupSuccessMsg else backupFailedMsg)
                     }
                 },
                 onRestoreComplete = { success: Boolean ->
-                    showSettings.value = false
+                    showSettings = false
                     scope.launch {
                         snackbarHostState.showSnackbar(if (success) restoreSuccessMsg else restoreFailedMsg)
                     }
@@ -307,6 +395,21 @@ fun PasswordApp(viewModel: MainViewModel) {
         )
     }
 
+    managingTag?.let { tag ->
+        TagManagementDialog(
+            tag = tag,
+            onDismiss = { managingTag = null },
+            onRename = { newLabel ->
+                viewModel.renameTag(tag.label, newLabel)
+                managingTag = null
+            },
+            onDelete = {
+                viewModel.deleteTag(tag.label)
+                managingTag = null
+            }
+        )
+    }
+
     if (entryToDelete.value != null) {
         AlertDialog(
             onDismissRequest = { entryToDelete.value = null },
@@ -315,8 +418,21 @@ fun PasswordApp(viewModel: MainViewModel) {
             confirmButton = {
                 Button(
                     onClick = {
-                        entryToDelete.value?.let { viewModel.deleteEntry(it) }
-                        entryToDelete.value = null
+                        entryToDelete.value?.let { entry ->
+                            val previousIndex = allEntries.indexOfFirst { it.id == entry.id }
+                            viewModel.deleteEntry(entry)
+                            entryToDelete.value = null
+                            scope.launch {
+                                val result = snackbarHostState.showSnackbar(
+                                    message = entryDeletedMsg,
+                                    actionLabel = undoMsg,
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (result == SnackbarResult.ActionPerformed) {
+                                    viewModel.insertEntryAt(entry, previousIndex.coerceAtLeast(0))
+                                }
+                            }
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
@@ -336,31 +452,252 @@ fun PasswordApp(viewModel: MainViewModel) {
 @Composable
 private fun CategoryFilterRow(
     selected: CategoryFilter,
-    onSelected: (CategoryFilter) -> Unit
+    customTags: List<CustomTag>,
+    onSelected: (CategoryFilter) -> Unit,
+    onManageTag: (CustomTag) -> Unit
 ) {
-    val options = listOf(
-        CategoryFilter.ALL to stringResource(R.string.category_all),
-        CategoryFilter.LOGINS to stringResource(R.string.category_logins),
-        CategoryFilter.CARDS to stringResource(R.string.category_cards),
-        CategoryFilter.NOTES to stringResource(R.string.category_notes),
-        CategoryFilter.FAVORITES to stringResource(R.string.category_favorites)
-    )
+    val listState = rememberLazyListState()
+    // Keep the active chip in view when the tag row grows past the screen.
+    val selectedIndex = remember(selected, customTags) {
+        when (selected) {
+            CategoryFilter.All -> 0
+            CategoryFilter.Logins -> 1
+            CategoryFilter.Cards -> 2
+            CategoryFilter.Favorites -> 3
+            is CategoryFilter.Custom -> {
+                val index = customTags.indexOfFirst {
+                    it.label.equals(selected.label, ignoreCase = true)
+                }
+                if (index >= 0) index + 4 else null
+            }
+        }
+    }
+    LaunchedEffect(selectedIndex) {
+        selectedIndex?.let { listState.animateScrollToItem(it) }
+    }
+
     LazyRow(
+        state = listState,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(options) { (filter, label) ->
-            FilterChip(
-                selected = selected == filter,
-                onClick = { onSelected(filter) },
-                label = { Text(label) },
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = Color(0xFF1A1A1A),
-                    labelColor = Color.White,
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                )
+        item {
+            CategoryChip(
+                label = stringResource(R.string.category_all),
+                selected = selected == CategoryFilter.All,
+                onClick = { onSelected(CategoryFilter.All) }
             )
+        }
+        item {
+            CategoryChip(
+                label = stringResource(R.string.category_logins),
+                selected = selected == CategoryFilter.Logins,
+                onClick = { onSelected(CategoryFilter.Logins) }
+            )
+        }
+        item {
+            CategoryChip(
+                label = stringResource(R.string.category_cards),
+                selected = selected == CategoryFilter.Cards,
+                onClick = { onSelected(CategoryFilter.Cards) }
+            )
+        }
+        item {
+            CategoryChip(
+                label = stringResource(R.string.category_favorites),
+                selected = selected == CategoryFilter.Favorites,
+                onClick = { onSelected(CategoryFilter.Favorites) }
+            )
+        }
+        items(customTags, key = { it.label.lowercase() }) { tag ->
+            val isSelected = selected is CategoryFilter.Custom &&
+                selected.label.equals(tag.label, ignoreCase = true)
+            CategoryChip(
+                label = tag.label,
+                selected = isSelected,
+                count = tag.count,
+                onClick = { onSelected(CategoryFilter.Custom(tag.label)) },
+                onLongClick = { onManageTag(tag) }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CategoryChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    count: Int? = null
+) {
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else CyzerColors.Surface,
+        animationSpec = tween(180),
+        label = "chipContainerColor"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else CyzerColors.TextPrimary,
+        animationSpec = tween(180),
+        label = "chipContentColor"
+    )
+    val chipScale by animateFloatAsState(
+        targetValue = if (selected) 1.04f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "chipScale"
+    )
+
+    Surface(
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = chipScale
+                scaleY = chipScale
+            }
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
+        shape = RoundedCornerShape(50),
+        color = containerColor,
+        contentColor = contentColor
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (count != null) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = contentColor.copy(alpha = 0.75f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TagManagementDialog(
+    tag: CustomTag,
+    onDismiss: () -> Unit,
+    onRename: (String) -> Unit,
+    onDelete: () -> Unit
+) {
+    var label by rememberSaveable(tag.label) { mutableStateOf(tag.label) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val normalized = VaultTags.normalize(label)
+    val canRename = VaultTags.isValid(normalized)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.manage_tag)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = { Text(stringResource(R.string.tag_name)) },
+                    singleLine = true,
+                    isError = normalized.length > VaultTags.MAX_LENGTH,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (confirmDelete) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.delete_tag_msg, tag.label),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (confirmDelete) {
+                Button(
+                    onClick = onDelete,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(stringResource(R.string.delete_tag))
+                }
+            } else {
+                Button(
+                    onClick = { onRename(normalized) },
+                    enabled = canRename
+                ) {
+                    Text(stringResource(R.string.rename_tag))
+                }
+            }
+        },
+        dismissButton = {
+            Row {
+                if (!confirmDelete) {
+                    TextButton(onClick = { confirmDelete = true }) {
+                        Text(stringResource(R.string.delete_tag), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun EmptyState(
+    isFiltered: Boolean,
+    padding: PaddingValues,
+    onAdd: () -> Unit,
+    onClearFilters: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .padding(padding)
+            .padding(horizontal = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = if (isFiltered) Icons.Default.SearchOff else Icons.Default.Lock,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(52.dp)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = if (isFiltered) {
+                stringResource(R.string.no_results_found)
+            } else {
+                stringResource(R.string.no_passwords_yet)
+            },
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+            textAlign = TextAlign.Center
+        )
+        if (isFiltered) {
+            Spacer(modifier = Modifier.height(20.dp))
+            OutlinedButton(onClick = onClearFilters) {
+                Text(stringResource(R.string.clear_filters))
+            }
+        } else {
+            Spacer(modifier = Modifier.height(20.dp))
+            Button(onClick = onAdd) {
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.add_entry))
+            }
         }
     }
 }

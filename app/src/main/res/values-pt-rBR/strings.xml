@@ -5,11 +5,6 @@
     <string name="restore_database">Restaurar banco de dados</string>
     <string name="change_master_password">Alterar senha mestra</string>
     <string name="close">Fechar</string>
-    <string name="theme">Tema</string>
-    <string name="theme_system">Sistema</string>
-    <string name="theme_light">Claro</string>
-    <string name="theme_dark">Escuro</string>
-    <string name="language">Idioma</string>
     <string name="language_english">Inglês</string>
     <string name="language_portuguese">Português (Brasil)</string>
     <string name="no_passwords_yet">Nenhuma senha ainda.\nToque em + para adicionar uma.</string>
@@ -22,6 +17,7 @@
     <string name="create_master_password">Criar Senha Mestra</string>
     <string name="enter_master_password">Inserir Senha Mestra</string>
     <string name="master_password">Senha Mestra</string>
+    <string name="confirm_master_password">Confirmar Senha Mestra</string>
     <string name="create">Criar</string>
     <string name="unlock">Desbloquear</string>
     <string name="biometric_decryption_failed">Falha na descriptografia biométrica</string>
@@ -41,24 +37,25 @@
     <string name="confirm_new_password">Confirmar nova senha</string>
     <string name="passwords_do_not_match">As novas senhas não coincidem</string>
     <string name="password_empty">A nova senha não pode estar vazia</string>
+    <string name="password_too_short">A senha deve ter pelo menos %1$d caracteres</string>
     <string name="changing">Alterando&#8230;</string>
     <string name="change">Alterar</string>
     <string name="incorrect_password">A senha atual está incorreta</string>
+    <string name="lockout_wait">Muitas tentativas. Tente novamente em %1$d s</string>
     <string name="username_copied">Usuário copiado</string>
     <string name="category">Categoria</string>
     <string name="section_data">DADOS</string>
     <string name="section_security">SEGURANÇA</string>
     <string name="section_language">IDIOMA</string>
+    <string name="section_details">Detalhes</string>
+    <string name="section_credentials">Credenciais</string>
+    <string name="section_card">Dados do cartão</string>
     <string name="biometric_sublabel">Impressão digital</string>
     <string name="export_data_sublabel">Exportar dados locais</string>
     <string name="import_data_sublabel">Importar backup anterior</string>
-    <string name="share_securely">Compartilhar Entrada com Segurança</string>
     <string name="biometric_unlock">Desbloqueio Biométrico</string>
     <string name="unlock_with_biometrics">Desbloquear com Biometria</string>
     <string name="search">Pesquisar</string>
-    <string name="generate_qr">Gerar Código QR</string>
-    <string name="qr_instructions">Insira um PIN de 4 dígitos para criptografar o código QR. O destinatário precisará deste PIN.</string>
-    <string name="pin_label">PIN de 4 dígitos</string>
     <string name="biometric_prompt_title">Login Biométrico</string>
     <string name="biometric_prompt_subtitle">Faça login usando sua credencial biométrica</string>
     <string name="biometric_negative_button">Usar senha mestra</string>
@@ -77,27 +74,67 @@
     <string name="activity_not_found">Atividade não encontrada</string>
 
     <string name="no_results_found">Nenhum resultado encontrado</string>
+    <string name="clear_filters">Limpar filtros</string>
     <string name="drag_to_reorder">Arraste para reordenar</string>
     <string name="copy_username">Copiar usuário</string>
     <string name="copy_password">Copiar senha</string>
     <string name="edit">Editar</string>
-    <string name="share_via_qr">Compartilhar via QR</string>
+    <string name="show_qr">Mostrar QR</string>
     <string name="delete">Excluir</string>
     <string name="toggle_favorite">Alternar favorito</string>
-    <string name="show_favorites">Mostrar favoritos</string>
+    <string name="favorite">Favorito</string>
     <string name="toggle_reorder_mode">Alternar modo de reordenação</string>
     <string name="error_generating_qr">Erro ao gerar QR</string>
+
+    <string name="qr_title">QR da senha</string>
+    <string name="qr_warning">Qualquer pessoa que escanear isto poderá ler a senha.</string>
+    <string name="qr_code">Código QR</string>
 
     <string name="category_all">Todos</string>
     <string name="category_logins">Logins</string>
     <string name="category_cards">Cartões</string>
-    <string name="category_notes">Notas</string>
     <string name="category_favorites">Favoritos</string>
+    <string name="category_custom_option">Personalizado&#8230;</string>
+    <string name="tag_name">Rótulo personalizado</string>
+    <string name="tag_create">Criar "%1$s"</string>
+    <string name="tag_too_long">Rótulos têm no máximo %1$d caracteres</string>
+    <string name="manage_tag">Gerenciar rótulo</string>
+    <string name="rename_tag">Renomear rótulo</string>
+    <string name="delete_tag">Excluir rótulo</string>
+    <string name="delete_tag_msg">Remover o rótulo "%1$s" de todas as entradas? As entradas serão mantidas.</string>
 
-    <string name="clipboard_cleared">Área de transferência limpa</string>
+    <string name="card_holder">Nome do titular</string>
+    <string name="card_number">Número do cartão</string>
+    <string name="card_expiry">Validade (MM/AA)</string>
+    <string name="card_cvv">CVV</string>
+    <string name="copy_card_number">Copiar número do cartão</string>
+    <string name="copy_card_expiry">Copiar validade</string>
+    <string name="copy_card_cvv">Copiar CVV</string>
+    <string name="more_actions">Mais ações</string>
+    <string name="card_number_copied">Número do cartão copiado</string>
+    <string name="card_expiry_copied">Validade copiada</string>
+    <string name="card_cvv_copied">CVV copiado</string>
+
+    <string name="strength_label">Força: %1$s</string>
+    <string name="strength_weak">Fraca</string>
+    <string name="strength_fair">Razoável</string>
+    <string name="strength_good">Boa</string>
+    <string name="strength_strong">Forte</string>
+
+    <string name="undo">Desfazer</string>
+    <string name="entry_deleted">Entrada excluída</string>
+    <string name="backup_warning_title">Fazer backup do cofre criptografado</string>
+    <string name="backup_warning_msg">O backup é criptografado e só pode ser restaurado com sua senha mestra. Guarde-o em um local seguro.</string>
+    <string name="restore_confirm_title">Restaurar backup?</string>
+    <string name="restore_confirm_msg">Isto substitui seu cofre atual pelo backup selecionado. Seus dados atuais serão sobrescritos.</string>
+    <string name="continue_action">Continuar</string>
+    <string name="backing_up">Fazendo backup&#8230;</string>
+    <string name="restoring">Restaurando&#8230;</string>
+
 
     <string name="autofill_unlock_title">Desbloquear Cyzer Pass</string>
     <string name="autofill_pick_entry">Escolha uma entrada para preencher</string>
+    <string name="autofill_no_matches">Nenhuma entrada correspondente</string>
     <string name="autofill_save_failed">Não foi possível salvar no Cyzer Pass</string>
 
     <string name="vault_load_error">Não foi possível ler seu cofre — ele pode estar corrompido</string>

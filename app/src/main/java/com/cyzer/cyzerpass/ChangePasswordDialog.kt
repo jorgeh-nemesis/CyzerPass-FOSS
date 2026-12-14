@@ -2,13 +2,21 @@ package com.cyzer.cyzerpass
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 
@@ -19,15 +27,43 @@ fun ChangePasswordDialog(
     viewModel: MainViewModel
 ) {
     val context = LocalContext.current
-    var oldPassword by remember { mutableStateOf("") }
-    var newPassword by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
+    var oldPassword by rememberSaveable { mutableStateOf("") }
+    var newPassword by rememberSaveable { mutableStateOf("") }
+    var confirmPassword by rememberSaveable { mutableStateOf("") }
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var isProcessing by remember { mutableStateOf(false) }
 
     val passwordsDoNotMatchMsg = stringResource(R.string.passwords_do_not_match)
     val passwordEmptyMsg = stringResource(R.string.password_empty)
+    val passwordTooShortMsg = stringResource(R.string.password_too_short, PasswordPolicy.MIN_LENGTH)
     val incorrectPasswordMsg = stringResource(R.string.incorrect_password)
+
+    @Composable
+    fun passwordField(
+        value: String,
+        onValueChange: (String) -> Unit,
+        label: String
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text(label) },
+            singleLine = true,
+            textStyle = LocalTextStyle.current.merge(MonoCredentialStyle),
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            trailingIcon = {
+                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                    Icon(
+                        imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                        contentDescription = if (passwordVisible) stringResource(R.string.hide_password) else stringResource(R.string.show_password)
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -39,6 +75,7 @@ fun ChangePasswordDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
+                    .imePadding()
                     .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -49,34 +86,17 @@ fun ChangePasswordDialog(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
 
-                OutlinedTextField(
-                    value = oldPassword,
-                    onValueChange = { oldPassword = it },
-                    label = { Text(stringResource(R.string.current_password)) },
-                    singleLine = true,
-                    textStyle = LocalTextStyle.current.merge(MonoCredentialStyle),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                passwordField(oldPassword, { oldPassword = it }, stringResource(R.string.current_password))
                 Spacer(modifier = Modifier.height(8.dp))
 
-                OutlinedTextField(
-                    value = newPassword,
-                    onValueChange = { newPassword = it },
-                    label = { Text(stringResource(R.string.new_password)) },
-                    singleLine = true,
-                    textStyle = LocalTextStyle.current.merge(MonoCredentialStyle),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                passwordField(newPassword, { newPassword = it }, stringResource(R.string.new_password))
+                if (newPassword.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    PasswordStrengthIndicator(newPassword)
+                }
                 Spacer(modifier = Modifier.height(8.dp))
 
-                OutlinedTextField(
-                    value = confirmPassword,
-                    onValueChange = { confirmPassword = it },
-                    label = { Text(stringResource(R.string.confirm_new_password)) },
-                    singleLine = true,
-                    textStyle = LocalTextStyle.current.merge(MonoCredentialStyle),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                passwordField(confirmPassword, { confirmPassword = it }, stringResource(R.string.confirm_new_password))
                 Spacer(modifier = Modifier.height(8.dp))
 
                 if (error != null) {
@@ -100,6 +120,10 @@ fun ChangePasswordDialog(
                             }
                             if (newPassword.isBlank()) {
                                 error = passwordEmptyMsg
+                                return@Button
+                            }
+                            if (!PasswordPolicy.meetsMinimum(newPassword)) {
+                                error = passwordTooShortMsg
                                 return@Button
                             }
                             isProcessing = true

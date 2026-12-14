@@ -15,6 +15,9 @@ object SecurePrefs {
     private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
     private const val KEY_ENCRYPTED_KEY = "encrypted_key"
     private const val KEY_ITERATIONS = "kdf_iterations"
+    private const val KEY_KDF_VERSION = "kdf_version"
+    private const val KEY_FAILED_ATTEMPTS = "failed_attempts"
+    private const val KEY_LOCKOUT_UNTIL = "lockout_until"
 
     @Suppress("DEPRECATION")
     private fun getPrefs(context: Context) = EncryptedSharedPreferences.create(
@@ -55,6 +58,16 @@ object SecurePrefs {
         return getPrefs(context).getInt(KEY_ITERATIONS, CryptoManager.LEGACY_ITERATIONS)
     }
 
+    // Missing means the vault predates the split key/verifier scheme. Those
+    // vaults are migrated to the current scheme on the next successful unlock.
+    fun getKdfVersion(context: Context): Int {
+        return getPrefs(context).getInt(KEY_KDF_VERSION, CryptoManager.KDF_VERSION_LEGACY)
+    }
+
+    fun saveKdfVersion(context: Context, version: Int) {
+        getPrefs(context).edit { putInt(KEY_KDF_VERSION, version) }
+    }
+
     fun isBiometricEnabled(context: Context): Boolean {
         return getPrefs(context).getBoolean(KEY_BIOMETRIC_ENABLED, false)
     }
@@ -70,6 +83,22 @@ object SecurePrefs {
     fun getEncryptedKey(context: Context): ByteArray? {
         val keyStr = getPrefs(context).getString(KEY_ENCRYPTED_KEY, null) ?: return null
         return decodeBytes(keyStr)
+    }
+
+    fun getFailedAttempts(context: Context): Int {
+        return getPrefs(context).getInt(KEY_FAILED_ATTEMPTS, 0)
+    }
+
+    fun setFailedAttempts(context: Context, attempts: Int) {
+        getPrefs(context).edit { putInt(KEY_FAILED_ATTEMPTS, attempts) }
+    }
+
+    fun getLockoutUntil(context: Context): Long {
+        return getPrefs(context).getLong(KEY_LOCKOUT_UNTIL, 0L)
+    }
+
+    fun setLockoutUntil(context: Context, until: Long) {
+        getPrefs(context).edit { putLong(KEY_LOCKOUT_UNTIL, until) }
     }
 
     private fun encodeBytes(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP)
