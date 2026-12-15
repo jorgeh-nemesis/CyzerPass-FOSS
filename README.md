@@ -4,7 +4,7 @@ An offline-first Android password manager built with Kotlin and Jetpack Compose.
 
 Cyzer Pass stores credentials in a local encrypted vault. The app operates completely isolated from the network—no cloud syncing, no remote backup, and zero telemetry.
 
-Current version: **1.0.3** (versionCode 3) · Android 7.0+ (`minSdk 24`) · `targetSdk 36`.
+Current version: **1.0.4** (versionCode 4) · Android 7.0+ (`minSdk 24`) · `targetSdk 36`.
 
 ## Key Security Properties
 
@@ -134,10 +134,9 @@ cd CyzerPass-FOSS
 ./gradlew assembleRelease    # release build (minified, R8)
 ```
 
-Release signing is optional. Put `keystore.properties` and `release.keystore`
-in `app/` for a locally signed release; when they are absent (as on F-Droid's
-build servers) Gradle produces an unsigned release APK instead of failing, and
-the distributor signs it.
+Release builds are signed with the Cyzer suite key when `keystore.properties`
+and `release.keystore` are present in `app/`; otherwise Gradle produces an
+unsigned APK. See [`RELEASE.md`](RELEASE.md) for the maintainer procedure.
 
 ## Testing
 
@@ -157,6 +156,33 @@ The **Cyzer Suite Icons** source SVGs for this app live in
 
 * `cyzer-pass-dark.svg` — dark variant used by the launcher icons
 * `cyzer-pass-transparent.svg` — transparent-background variant
+
+## Download
+
+The latest signed APK is published on GitHub Releases:
+
+* [Cyzer Pass v1.0.4](https://github.com/jorgeh-nemesis/CyzerPass-FOSS/releases/latest)
+* Asset: `CyzerPass-v1.0.4.apk`
+
+Cyzer Pass requires Android 7.0 or newer (`minSdk 24`). If you previously
+installed a debug build, uninstall it before installing the release APK;
+debug and release builds use different signing keys.
+
+## Verifying the APK
+
+Each release includes `SHA256SUMS.txt` and is signed with the Cyzer suite
+release key. Its certificate fingerprint is:
+
+`57:AD:4C:6E:22:75:2E:D4:99:CF:37:D5:AD:FF:8F:06:6F:90:08:68:AE:EE:FF:94:3B:A2:34:87:5F:B2:0A:5C`
+
+Verify a download:
+
+```bash
+sha256sum -c SHA256SUMS.txt
+apksigner verify --print-certs CyzerPass-v1.0.4.apk
+```
+
+The certificate digest printed by `apksigner` must match the fingerprint above.
 
 ## Maintainer
 
