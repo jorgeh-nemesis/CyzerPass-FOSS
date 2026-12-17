@@ -6,6 +6,12 @@ Cyzer Pass stores credentials in a local encrypted vault. The app operates compl
 
 Current version: **1.0.4** (versionCode 4) · Android 7.0+ (`minSdk 24`) · `targetSdk 36`.
 
+## Screenshots
+
+| Vault list and master-password unlock | Settings: encrypted backup, biometric unlock, and language |
+| --- | --- |
+| ![Cyzer Pass vault list and master-password unlock screen](assets/screenshots/cyzer-pass-vault-unlock.png) | ![Cyzer Pass settings screen with backup, biometric unlock, and language options](assets/screenshots/cyzer-pass-settings.png) |
+
 ## Key Security Properties
 
 * **No network access:** `android.permission.INTERNET` is never declared.
