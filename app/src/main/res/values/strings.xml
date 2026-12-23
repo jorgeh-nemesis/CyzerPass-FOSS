@@ -25,6 +25,8 @@
     <string name="edit_entry">Edit Entry</string>
     <string name="title">Title</string>
     <string name="username">Username</string>
+    <string name="website_or_app">Website or app ID</string>
+    <string name="website_or_app_hint">e.g. example.com or com.example.app. Autofill only offers this login there.</string>
     <string name="password">Password</string>
     <string name="notes">Notes</string>
     <string name="cancel">Cancel</string>

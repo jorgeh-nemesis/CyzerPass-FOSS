@@ -39,6 +39,7 @@ private class PasswordEntryDeserializer : JsonDeserializer<PasswordEntry> {
             username = o.string("username").orEmpty(),
             password = o.string("password").orEmpty(),
             notes = o.string("notes").orEmpty(),
+            website = o.string("website").orEmpty(),
             category = o.string("category") ?: VaultCategories.LOGINS,
             customLabel = o.string("customLabel"),
             isFavorite = o.get("isFavorite")?.takeIf { !it.isJsonNull }?.asBoolean ?: false,

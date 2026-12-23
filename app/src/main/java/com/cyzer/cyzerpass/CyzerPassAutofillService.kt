@@ -86,14 +86,10 @@ class CyzerPassAutofillService : AutofillService() {
     }
 
     private fun matchEntries(entries: List<PasswordEntry>, target: AutofillTarget): List<PasswordEntry> {
-        val needle = (target.webDomain ?: appLabel(target.appPackage))?.lowercase()
-        // No domain/label to match against: offer nothing rather than every
-        // saved credential. Filling the wrong account is worse than no fill.
-        if (needle.isNullOrBlank()) return emptyList()
-        return entries.filter { entry ->
-            val title = entry.title.lowercase()
-            title.contains(needle) || needle.contains(title)
-        }
+        // Only entries whose stored website/app ID matches the requesting domain or package are
+        // offered; titles and app labels are never used. Offering nothing is better than filling
+        // the wrong account (see AutofillMatcher).
+        return entries.filter { AutofillMatcher.matches(it, target.webDomain, target.appPackage) }
     }
 
     private fun appLabel(packageName: String?): String? {
@@ -173,6 +169,7 @@ class CyzerPassAutofillService : AutofillService() {
                         title = target.webDomain ?: appLabel(target.appPackage) ?: getString(R.string.app_name),
                         username = username.orEmpty(),
                         password = password,
+                        website = AutofillMatcher.siteForRequest(target.webDomain, target.appPackage),
                         category = VaultCategories.LOGINS
                     )
                 )

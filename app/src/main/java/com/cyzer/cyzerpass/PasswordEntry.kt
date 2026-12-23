@@ -20,6 +20,9 @@ data class PasswordEntry(
     val username: String = "",
     val password: String = "",
     val notes: String = "",
+    // Domain (example.com) or Android package id (com.example.app) this login belongs to. Autofill
+    // offers the entry only for an exact domain/subdomain or package match; empty means never.
+    val website: String = "",
     val category: String = VaultCategories.LOGINS,
     // Free-text tag shown alongside the built-in Logins/Cards category. This is
     // what "custom category" means now: a tag, not a fourth built-in bucket.
@@ -102,7 +105,7 @@ sealed class CategoryFilter {
  * discarded or silently turned into Logins.
  */
 object VaultSchema {
-    const val CURRENT = 2
+    const val CURRENT = 3
 
     fun migrate(entries: List<PasswordEntry>): List<PasswordEntry> = entries.map { entry ->
         val normalizedCategory = when {
@@ -111,9 +114,14 @@ object VaultSchema {
             else -> null
         }
 
+        // Pre-3 entries had no website; keep autofill working for those whose title is plainly a domain.
+        val website = entry.website.takeIf { it.isNotBlank() }
+            ?: AutofillMatcher.inferWebsiteFromTitle(entry.title)
+
         if (normalizedCategory != null) {
             entry.copy(
                 category = normalizedCategory,
+                website = website,
                 customLabel = entry.customLabel
                     ?.let(VaultTags::normalize)
                     ?.takeIf { it.isNotEmpty() },
@@ -131,6 +139,7 @@ object VaultSchema {
                 }
             entry.copy(
                 category = VaultCategories.LOGINS,
+                website = website,
                 customLabel = legacyTag
                     ?.let(VaultTags::normalize)
                     ?.takeIf { it.isNotEmpty() },

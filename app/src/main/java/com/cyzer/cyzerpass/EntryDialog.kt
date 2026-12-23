@@ -51,6 +51,7 @@ fun EntryDialog(
     var username by rememberSaveable { mutableStateOf(initialEntry?.username ?: "") }
     var password by rememberSaveable { mutableStateOf(initialEntry?.password ?: "") }
     var notes by rememberSaveable { mutableStateOf(initialEntry?.notes ?: "") }
+    var website by rememberSaveable { mutableStateOf(initialEntry?.website ?: "") }
     var option by rememberSaveable {
         mutableStateOf(
             when {
@@ -409,6 +410,22 @@ fun EntryDialog(
                     Spacer(modifier = Modifier.height(6.dp))
                     PasswordStrengthIndicator(password)
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = website,
+                    onValueChange = { website = it.take(MAX_WEBSITE_LENGTH) },
+                    label = { Text(stringResource(R.string.website_or_app)) },
+                    supportingText = { Text(stringResource(R.string.website_or_app_hint)) },
+                    singleLine = true,
+                    textStyle = LocalTextStyle.current.merge(MonoCredentialStyle),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             HorizontalDivider(
@@ -451,6 +468,8 @@ fun EntryDialog(
                             title = title.trim(),
                             username = if (option == OPTION_CARDS) "" else username.trim(),
                             password = if (option == OPTION_CARDS) "" else password,
+                            // Stored normalized (host or package id) so autofill compares like with like.
+                            website = if (option == OPTION_CARDS) "" else AutofillMatcher.normalizeSite(website),
                             notes = notes,
                             category = baseCategory,
                             customLabel = tag,
@@ -481,3 +500,6 @@ private fun SectionLabel(text: String) {
         modifier = Modifier.padding(top = 4.dp, bottom = 6.dp)
     )
 }
+
+
+private const val MAX_WEBSITE_LENGTH = 253

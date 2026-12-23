@@ -25,6 +25,8 @@
     <string name="edit_entry">Editar Entrada</string>
     <string name="title">Título</string>
     <string name="username">Usuário</string>
+    <string name="website_or_app">Site ou ID do app</string>
+    <string name="website_or_app_hint">ex.: exemplo.com.br ou com.exemplo.app. O preenchimento automático só oferece este login lá.</string>
     <string name="password">Senha</string>
     <string name="notes">Notas</string>
     <string name="cancel">Cancelar</string>
