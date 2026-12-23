@@ -1,7 +1,0 @@
-- First F-Droid release of Cyzer Pass.
-- AES-256-GCM vault encryption with PBKDF2-HMAC-SHA256 key derivation.
-- System-wide Android Autofill service support.
-- Hardware-backed biometric unlock via Android Keystore.
-- Encrypted local export and import for manual backups.
-- QR code display for transferring entries between devices.
-- FLAG_SECURE and 45-second automatic clipboard clearing.

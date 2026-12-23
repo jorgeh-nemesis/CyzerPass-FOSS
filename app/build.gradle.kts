@@ -37,13 +37,9 @@ android {
         create("release") {
             val ksFile = file("release.keystore")
 
-            // Only configure signing if the keystore + credentials are present.
-            // F-Droid's build servers do NOT have these files — they build from
-            // clean source and sign with their own key. Falling back to no
-            // signing config here (instead of throwing) lets the release build
-            // type still compile successfully on F-Droid's infra, while local/
-            // CI builds that DO have keystore.properties are signed exactly as
-            // before.
+            // Only configure signing if the keystore + credentials are present. Without them
+            // (a clean checkout, or a CI runner without secrets) the release build type still
+            // compiles and produces an unsigned APK instead of failing the build.
             if (keystorePropertiesFile.exists() && ksFile.exists()) {
                 val storePass = keystoreProperties.getProperty("RELEASE_STORE_PASSWORD")
                 val alias = keystoreProperties.getProperty("RELEASE_KEY_ALIAS")
@@ -66,11 +62,9 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            // Same reasoning: only attach the release signing config when it's
-            // actually usable. On F-Droid's servers this resolves to null and
-            // Gradle produces an unsigned release APK, which F-Droid then signs
-            // with its own key. Locally / in your own CI (with keystore.properties
-            // present) this still resolves to the fully signed config as before.
+            // Same reasoning: only attach the release signing config when it's actually
+            // usable. Locally, with keystore.properties present, this resolves to the fully
+            // signed config; otherwise it resolves to null and Gradle produces an unsigned APK.
             signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") else null
             isMinifyEnabled = true
             isShrinkResources = true
