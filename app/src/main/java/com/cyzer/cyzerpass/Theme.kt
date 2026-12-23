@@ -28,12 +28,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
-// Reserved strictly for sensitive credentials, hashes, and branding accents.
-// Use MonoCredentialStyle (or this FontFamily directly) when rendering/editing
-// passwords, verifiers, or the "Cyzer Pass" wordmark - never for body text.
-val JetBrainsMono = FontFamily.Monospace
+// Cyzer identity v3.0: Inter (see Fonts.kt) is the primary face for titles, body copy, buttons and
+// labels. JetBrains Mono is reserved for sensitive credentials, hashes, counters and the
+// "Cyzer Pass" wordmark - use MonoCredentialStyle (or this FontFamily directly) when
+// rendering/editing passwords, verifiers or the wordmark, never for body text.
+val JetBrainsMono = JetBrainsMonoFontFamily
 
-private val AppSansSerif = FontFamily.SansSerif
+private val AppSansSerif = InterFontFamily
 
 // Apply to password/PIN fields, hashes, and other raw credential text.
 val MonoCredentialStyle = TextStyle(fontFamily = JetBrainsMono)
