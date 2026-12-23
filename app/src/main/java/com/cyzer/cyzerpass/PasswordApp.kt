@@ -32,12 +32,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,7 +64,6 @@ fun PasswordApp(viewModel: MainViewModel) {
     var managingTag by remember { mutableStateOf<CustomTag?>(null) }
 
     val context = LocalContext.current
-    val clipboard = LocalClipboard.current
     val searchFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val editingEntry = remember { mutableStateOf<PasswordEntry?>(null) }
@@ -166,7 +163,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                         text = "Cyzer",
                                         style = TextStyle(
                                             color = CyzerColors.TextPrimary,
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 20.sp
                                         )
@@ -175,7 +172,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                         text = "Pass",
                                         style = TextStyle(
                                             color = CyzerColors.Accent,
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 20.sp
                                         )
@@ -286,8 +283,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                 onDelete = { entryToDelete.value = entry },
                                 onCopy = {
                                     ClipboardGuard.copySensitive(
-                                        scope = scope,
-                                        clipboard = clipboard,
+                                        context = context,
                                         label = "password",
                                         text = entry.password
                                     )
@@ -295,8 +291,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                 },
                                 onCopyUsername = {
                                     ClipboardGuard.copySensitive(
-                                        scope = scope,
-                                        clipboard = clipboard,
+                                        context = context,
                                         label = "username",
                                         text = entry.username
                                     )
@@ -304,8 +299,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                 },
                                 onCopyCardNumber = {
                                     ClipboardGuard.copySensitive(
-                                        scope = scope,
-                                        clipboard = clipboard,
+                                        context = context,
                                         label = "card number",
                                         text = entry.cardNumber
                                     )
@@ -313,8 +307,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                 },
                                 onCopyCardExpiry = {
                                     ClipboardGuard.copySensitive(
-                                        scope = scope,
-                                        clipboard = clipboard,
+                                        context = context,
                                         label = "card expiry",
                                         text = entry.cardExpiry
                                     )
@@ -322,8 +315,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                 },
                                 onCopyCardCvv = {
                                     ClipboardGuard.copySensitive(
-                                        scope = scope,
-                                        clipboard = clipboard,
+                                        context = context,
                                         label = "card cvv",
                                         text = entry.cardCvv
                                     )

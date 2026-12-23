@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -32,8 +31,6 @@ fun QrShareDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
     val passwordCopiedMsg = stringResource(R.string.password_copied)
 
     // QR encoding is CPU work; keep it off the main thread so large payloads
@@ -133,8 +130,7 @@ fun QrShareDialog(
                     Button(
                         onClick = {
                             ClipboardGuard.copySensitive(
-                                scope = scope,
-                                clipboard = clipboard,
+                                context = context,
                                 label = "password",
                                 text = entry.password
                             )
