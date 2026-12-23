@@ -2,13 +2,16 @@ package com.cyzer.cyzerpass
 
 import android.content.Context
 import android.util.Log
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
 sealed class LoadResult {
-    data class Success(val entries: List<PasswordEntry>) : LoadResult()
+    data class Success(
+        val entries: List<PasswordEntry>,
+        /** True when the main vault file was unreadable and the previous copy (.bak) was used. */
+        val recoveredFromBackup: Boolean = false
+    ) : LoadResult()
     data class Failure(val error: Throwable) : LoadResult()
 }
 
@@ -40,11 +43,14 @@ class PasswordRepository(private val context: Context) {
         val key = encryptionKey ?: return@withContext LoadResult.Success(emptyList())
         if (!file.exists()) return@withContext LoadResult.Success(emptyList())
         try {
-            val encryptedData = file.readBytes()
-            val json = CryptoManager.decrypt(encryptedData, key).toString(Charsets.UTF_8)
-            val type = object : TypeToken<List<PasswordEntry>>() {}.type
-            val loaded = gson.fromJson<List<PasswordEntry>>(json, type) ?: emptyList()
-            LoadResult.Success(VaultSchema.migrate(loaded))
+            val backup = File(file.parentFile, "$fileName.bak").takeIf { it.exists() }?.readBytes()
+            val decoded = VaultRecovery.decodeWithFallback(file.readBytes(), backup) { bytes ->
+                VaultRecovery.decodeVault(bytes, key)
+            }
+            if (decoded.recoveredFromBackup) {
+                Log.w(TAG, "Vault was unreadable; loaded the previous copy (.bak)")
+            }
+            LoadResult.Success(decoded.value, decoded.recoveredFromBackup)
         } catch (e: Exception) {
             // Only log the exception type - never e.message/toString(), and
             // never the entries/decrypted payload. A garbled decrypt (wrong
