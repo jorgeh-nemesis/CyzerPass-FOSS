@@ -263,20 +263,6 @@ fun PasswordApp(viewModel: MainViewModel) {
                                         showHealth = true
                                     }
                                 )
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Default.Reorder,
-                                            contentDescription = null,
-                                            tint = if (isReorderMode) CyzerColors.Accent else LocalContentColor.current
-                                        )
-                                    },
-                                    text = { Text(stringResource(R.string.toggle_reorder_mode)) },
-                                    onClick = {
-                                        topMenuExpanded = false
-                                        isReorderMode = !isReorderMode
-                                    }
-                                )
                             }
                         }
                         IconButton(onClick = { showSettings = true }) {
@@ -420,6 +406,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                 onEdit = { editingEntry.value = entry },
                                 onDelete = { entryToDelete.value = entry },
                                 onUsed = { viewModel.markUsed(entry.id) },
+                                onToggleReorder = { isReorderMode = !isReorderMode },
                                 onCopy = {
                                     ClipboardGuard.copySensitive(
                                         context = context,

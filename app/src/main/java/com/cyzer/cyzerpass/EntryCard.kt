@@ -2,7 +2,9 @@ package com.cyzer.cyzerpass
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun EntryCard(
     entry: PasswordEntry,
@@ -48,6 +51,7 @@ fun EntryCard(
     onCopyCustomField: (CustomField) -> Unit,
     onShare: () -> Unit,
     onUsed: () -> Unit = {},
+    onToggleReorder: () -> Unit = {},
     modifier: Modifier = Modifier,
     showDragHandle: Boolean = false,
     dragHandleModifier: Modifier = Modifier
@@ -63,9 +67,13 @@ fun EntryCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                // Whole-card tap edits, except while reordering where the same
-                // gesture is reserved for dragging.
-                .clickable(enabled = !showDragHandle) { onEdit() }
+                // Tap edits; long-press toggles manual reorder mode. While reordering
+                // the drag handle owns dragging and taps no longer open the editor.
+                .combinedClickable(
+                    onClick = { if (!showDragHandle) onEdit() },
+                    onLongClick = onToggleReorder,
+                    onLongClickLabel = stringResource(R.string.toggle_reorder_mode)
+                )
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

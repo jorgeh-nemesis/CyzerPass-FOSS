@@ -85,7 +85,7 @@
     <string name="delete">Delete</string>
     <string name="toggle_favorite">Toggle favorite</string>
     <string name="favorite">Favorite</string>
-    <string name="toggle_reorder_mode">Toggle Reorder Mode</string>
+    <string name="toggle_reorder_mode">Reorder entries</string>
     <string name="error_generating_qr">Error generating QR</string>
 
     <string name="qr_title">Password QR</string>

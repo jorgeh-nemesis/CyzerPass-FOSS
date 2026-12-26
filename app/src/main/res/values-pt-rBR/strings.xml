@@ -85,7 +85,7 @@
     <string name="delete">Excluir</string>
     <string name="toggle_favorite">Alternar favorito</string>
     <string name="favorite">Favorito</string>
-    <string name="toggle_reorder_mode">Alternar modo de reordenação</string>
+    <string name="toggle_reorder_mode">Reordenar entradas</string>
     <string name="error_generating_qr">Erro ao gerar QR</string>
 
     <string name="qr_title">QR da senha</string>
