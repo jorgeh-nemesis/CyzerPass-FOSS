@@ -1,5 +1,6 @@
 package com.cyzer.cyzerpass
 
+import android.widget.Toast
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -21,8 +22,10 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -36,6 +39,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -113,6 +117,7 @@ fun EntryDialog(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
 
     val titleFocus = remember { FocusRequester() }
     val fullNameFocus = remember { FocusRequester() }
@@ -244,6 +249,41 @@ fun EntryDialog(
                             expanded = overflowMenuExpanded,
                             onDismissRequest = { overflowMenuExpanded = false }
                         ) {
+                            if (username.isNotBlank()) {
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Person, contentDescription = null)
+                                    },
+                                    text = { Text(stringResource(R.string.copy_username)) },
+                                    onClick = {
+                                        overflowMenuExpanded = false
+                                        ClipboardGuard.copySensitive(context, "username", username)
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.username_copied),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                )
+                            }
+                            if (password.isNotBlank()) {
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(Icons.Default.VpnKey, contentDescription = null)
+                                    },
+                                    text = { Text(stringResource(R.string.copy_password)) },
+                                    onClick = {
+                                        overflowMenuExpanded = false
+                                        ClipboardGuard.copySensitive(context, "password", password)
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.password_copied),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                )
+                            }
+                            HorizontalDivider()
                             DropdownMenuItem(
                                 leadingIcon = {
                                     Icon(Icons.Default.Security, contentDescription = null)
