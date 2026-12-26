@@ -41,7 +41,15 @@ class MainViewModel : ViewModel() {
         entries.filter { entry ->
             val matchesQuery = entry.title.contains(query, ignoreCase = true) ||
                     entry.username.contains(query, ignoreCase = true) ||
-                    entry.customLabel?.contains(query, ignoreCase = true) == true
+                    entry.customLabel?.contains(query, ignoreCase = true) == true ||
+                    entry.websites.any { it.contains(query, ignoreCase = true) } ||
+                    entry.fullName.contains(query, ignoreCase = true) ||
+                    entry.email.contains(query, ignoreCase = true) ||
+                    entry.company.contains(query, ignoreCase = true) ||
+                    entry.customFields.any {
+                        it.label.contains(query, ignoreCase = true) ||
+                            (!it.isSecret && it.value.contains(query, ignoreCase = true))
+                    }
             matchesQuery && categoryFilter.matches(entry)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -117,8 +125,18 @@ class MainViewModel : ViewModel() {
 
     fun updateEntry(updatedEntry: PasswordEntry) {
         if (_isLocked.value) return
+        val now = System.currentTimeMillis()
         persist { current ->
-            current.map { if (it.id == updatedEntry.id) updatedEntry.copyWithCurrentSchema() else it }
+            current.map { existing ->
+                if (existing.id == updatedEntry.id) {
+                    updatedEntry.copy(
+                        passwordHistory = PasswordHistory.mergeForUpdate(existing, updatedEntry, now),
+                        schemaVersion = VaultSchema.CURRENT
+                    )
+                } else {
+                    existing
+                }
+            }
         }
     }
 

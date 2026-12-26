@@ -39,7 +39,11 @@ private class PasswordEntryDeserializer : JsonDeserializer<PasswordEntry> {
             username = o.string("username").orEmpty(),
             password = o.string("password").orEmpty(),
             notes = o.string("notes").orEmpty(),
-            website = o.string("website").orEmpty(),
+            websites = o.stringList("websites").ifEmpty {
+                // Schema < 5 stored a single site in "website".
+                listOfNotNull(o.string("website")?.takeIf { it.isNotBlank() })
+            },
+            hideFromAutofill = o.get("hideFromAutofill")?.takeIf { !it.isJsonNull }?.asBoolean ?: false,
             category = o.string("category") ?: VaultCategories.LOGINS,
             customLabel = o.string("customLabel"),
             isFavorite = o.get("isFavorite")?.takeIf { !it.isJsonNull }?.asBoolean ?: false,
@@ -48,6 +52,18 @@ private class PasswordEntryDeserializer : JsonDeserializer<PasswordEntry> {
             cardExpiry = o.string("cardExpiry").orEmpty(),
             cardCvv = o.string("cardCvv").orEmpty(),
             totpSecret = o.string("totpSecret").orEmpty(),
+            customFields = o.customFields(),
+            passwordHistory = o.passwordHistory(),
+            fullName = o.string("fullName").orEmpty(),
+            email = o.string("email").orEmpty(),
+            phone = o.string("phone").orEmpty(),
+            company = o.string("company").orEmpty(),
+            addressLine1 = o.string("addressLine1").orEmpty(),
+            addressLine2 = o.string("addressLine2").orEmpty(),
+            city = o.string("city").orEmpty(),
+            state = o.string("state").orEmpty(),
+            postalCode = o.string("postalCode").orEmpty(),
+            country = o.string("country").orEmpty(),
             createdAt = o.string("createdAt")?.toLongOrNull() ?: now,
             schemaVersion = o.string("schemaVersion")?.toIntOrNull()
                 ?: o.get("schemaVersion")?.takeIf { !it.isJsonNull }?.asInt
@@ -57,4 +73,38 @@ private class PasswordEntryDeserializer : JsonDeserializer<PasswordEntry> {
 
     private fun JsonObject.string(name: String): String? =
         get(name)?.takeIf { !it.isJsonNull }?.asString
+
+    private fun JsonObject.stringList(name: String): List<String> {
+        val array = get(name)?.takeIf { it.isJsonArray }?.asJsonArray ?: return emptyList()
+        return array.mapNotNull { element ->
+            element.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    private fun JsonObject.customFields(): List<CustomField> {
+        val array = get("customFields")?.takeIf { it.isJsonArray }?.asJsonArray ?: return emptyList()
+        return array.mapNotNull { element ->
+            val obj = element.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+            val label = obj.string("label").orEmpty()
+            if (label.isBlank()) return@mapNotNull null
+            CustomField(
+                label = label,
+                value = obj.string("value").orEmpty(),
+                isSecret = obj.get("isSecret")?.takeIf { !it.isJsonNull }?.asBoolean ?: false
+            )
+        }
+    }
+
+    private fun JsonObject.passwordHistory(): List<PasswordHistoryItem> {
+        val array = get("passwordHistory")?.takeIf { it.isJsonArray }?.asJsonArray ?: return emptyList()
+        return array.mapNotNull { element ->
+            val obj = element.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+            val password = obj.string("password").orEmpty()
+            if (password.isEmpty()) return@mapNotNull null
+            val replacedAt = obj.string("replacedAt")?.toLongOrNull()
+                ?: obj.get("replacedAt")?.takeIf { it.isJsonPrimitive }?.asLong
+                ?: 0L
+            PasswordHistoryItem(password = password, replacedAt = replacedAt)
+        }
+    }
 }

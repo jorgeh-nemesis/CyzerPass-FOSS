@@ -46,7 +46,7 @@ class CsvManagerTest {
         assertEquals(0, preview.skippedRows)
         val github = preview.entries[0]
         assertEquals("GitHub", github.title)
-        assertEquals("github.com", github.website)
+        assertEquals(listOf("github.com"), github.websites)
         assertEquals("octo@example.com", github.username)
         assertEquals("hunter2-long", github.password)
         assertEquals("Work, personal", github.notes)
@@ -68,7 +68,7 @@ class CsvManagerTest {
         assertEquals("Work", github.customLabel)
         assertEquals(rfcSecret, github.totpSecret)
         assertTrue(Totp.isValid(github.totpSecret))
-        assertEquals("com.example.app", preview.entries[1].website)
+        assertEquals(listOf("com.example.app"), preview.entries[1].websites)
     }
 
     @Test
@@ -81,7 +81,7 @@ class CsvManagerTest {
     @Test
     fun flagsDuplicatesAgainstExistingVault() {
         val existing = listOf(
-            PasswordEntry(id = 1L, title = "GitHub", username = "me", password = "p", website = "github.com")
+            PasswordEntry(id = 1L, title = "GitHub", username = "me", password = "p", websites = listOf("github.com"))
         )
         val csv = "name,url,username,password\nGitHub,https://github.com/login,me,new-password\nGitLab,gitlab.com,me,other\n"
         val preview = CsvManager.parseImport(csv, existing = existing, now = 100L)
@@ -98,7 +98,7 @@ class CsvManagerTest {
                 title = "GitHub",
                 username = "me",
                 password = "s3cret!",
-                website = "github.com",
+                websites = listOf("github.com", "github.io"),
                 notes = "line1\nline2",
                 totpSecret = rfcSecret,
                 customLabel = "Work"
@@ -120,12 +120,65 @@ class CsvManagerTest {
         assertEquals("line1\nline2", parsed[0].notes)
         assertEquals(rfcSecret, parsed[0].totpSecret)
         assertEquals("Work", parsed[0].customLabel)
+        assertEquals(listOf("github.com", "github.io"), parsed[0].websites)
         assertEquals(VaultCategories.CARDS, parsed[1].category)
         assertEquals("4111111111111111", parsed[1].cardNumber)
         assertEquals("12/30", parsed[1].cardExpiry)
         assertEquals("123", parsed[1].cardCvv)
         assertTrue(parsed[0].isLogin)
         assertTrue(parsed[1].isCard)
+    }
+
+    @Test
+    fun exportImportRoundTripKeepsIdentityWebsitesAndCustomFields() {
+        val original = listOf(
+            PasswordEntry(
+                id = 1L,
+                title = "Me",
+                category = VaultCategories.IDENTITIES,
+                fullName = "Ada Lovelace",
+                email = "ada@example.com",
+                phone = "+55 11 90000-0000",
+                company = "Analytical Engines",
+                addressLine1 = "Rua A, 1",
+                addressLine2 = "Sala 2",
+                city = "São Paulo",
+                state = "SP",
+                postalCode = "01000-000",
+                country = "Brasil",
+                customFields = listOf(
+                    CustomField("Passport", "AB123456", isSecret = true),
+                    CustomField("Loyalty", "999")
+                )
+            )
+        )
+        val exported = CsvManager.export(original)
+        val parsed = CsvManager.parseImport(exported, now = 500L).entries.single()
+        assertEquals(VaultCategories.IDENTITIES, parsed.category)
+        assertTrue(parsed.isIdentity)
+        assertEquals("Ada Lovelace", parsed.fullName)
+        assertEquals("ada@example.com", parsed.email)
+        assertEquals("+55 11 90000-0000", parsed.phone)
+        assertEquals("Analytical Engines", parsed.company)
+        assertEquals("Rua A, 1", parsed.addressLine1)
+        assertEquals("Sala 2", parsed.addressLine2)
+        assertEquals("São Paulo", parsed.city)
+        assertEquals("SP", parsed.state)
+        assertEquals("01000-000", parsed.postalCode)
+        assertEquals("Brasil", parsed.country)
+        assertEquals(listOf(CustomField("Passport", "AB123456", isSecret = true), CustomField("Loyalty", "999", isSecret = false)), parsed.customFields)
+        assertTrue(parsed.passwordHistory.isEmpty())
+    }
+
+    @Test
+    fun importRecognizesBitwardenIdentitiesAndDropsPasswordHistory() {
+        val csv = "type,name,identity_full_name,identity_email,identity_phone,identity_company,identity_address1,identity_city,identity_country,login_uri\n" +
+            "identity,Ada,Ada Lovelace,ada@example.com,+55,Engines,Rua A,São Paulo,Brasil,https://example.com\n"
+        val entry = CsvManager.parseImport(csv, now = 1L).entries.single()
+        assertEquals(VaultCategories.IDENTITIES, entry.category)
+        assertEquals("Ada Lovelace", entry.fullName)
+        assertEquals("ada@example.com", entry.email)
+        assertEquals("", entry.password)
     }
 
     @Test
@@ -143,8 +196,8 @@ class CsvManagerTest {
 
     @Test
     fun duplicateCheckIsCaseInsensitiveOnSiteAndUsername() {
-        val existing = PasswordEntry(id = 1L, title = "GitHub", username = "Me", password = "p", website = "github.com")
-        val candidate = PasswordEntry(id = 2L, title = "github", username = "me", password = "q", website = "GITHUB.COM")
+        val existing = PasswordEntry(id = 1L, title = "GitHub", username = "Me", password = "p", websites = listOf("github.com"))
+        val candidate = PasswordEntry(id = 2L, title = "github", username = "me", password = "q", websites = listOf("GITHUB.COM"))
         assertTrue(CsvManager.isDuplicate(existing, candidate))
         assertTrue(CsvManager.isDuplicate(existing, candidate.copy(isFavorite = true)))
     }

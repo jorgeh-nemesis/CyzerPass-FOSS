@@ -8,7 +8,12 @@ import org.junit.Test
 class AutofillMatcherTest {
 
     private fun login(title: String = "Anything", website: String) =
-        PasswordEntry(title = title, username = "u", password = "p", website = website)
+        PasswordEntry(
+            title = title,
+            username = "u",
+            password = "p",
+            websites = listOfNotNull(website.takeIf { it.isNotBlank() })
+        )
 
     @Test
     fun exactDomainAndRealSubdomainsMatch() {
@@ -62,7 +67,7 @@ class AutofillMatcherTest {
 
     @Test
     fun cardsNeverAutofillLoginForms() {
-        val card = PasswordEntry(title = "Visa", category = VaultCategories.CARDS, website = "example.com")
+        val card = PasswordEntry(title = "Visa", category = VaultCategories.CARDS, websites = listOf("example.com"))
         assertFalse(AutofillMatcher.matches(card, "example.com", null))
     }
 
@@ -80,6 +85,28 @@ class AutofillMatcherTest {
         assertEquals("example.org", AutofillMatcher.inferWebsiteFromTitle("https://example.org/login"))
         assertEquals("", AutofillMatcher.inferWebsiteFromTitle("GitHub"))
         assertEquals("", AutofillMatcher.inferWebsiteFromTitle("Work email"))
+    }
+
+    @Test
+    fun multipleLinkedSitesAllMatch() {
+        val entry = login(website = "example.com").copy(websites = listOf("example.com", "example.org", "com.example.app"))
+        assertTrue(AutofillMatcher.matches(entry, "login.example.com", null))
+        assertTrue(AutofillMatcher.matches(entry, "example.org", null))
+        assertTrue(AutofillMatcher.matches(entry, null, "com.example.app"))
+        assertFalse(AutofillMatcher.matches(entry, "example.net", null))
+    }
+
+    @Test
+    fun hiddenEntriesNeverAutofill() {
+        val entry = login(website = "example.com").copy(hideFromAutofill = true)
+        assertFalse(AutofillMatcher.matches(entry, "example.com", null))
+        assertFalse(AutofillMatcher.matches(entry, null, "com.example.app"))
+    }
+
+    @Test
+    fun identitiesNeverAutofill() {
+        val identity = PasswordEntry(title = "Me", category = VaultCategories.IDENTITIES, websites = listOf("example.com"))
+        assertFalse(AutofillMatcher.matches(identity, "example.com", null))
     }
 
     @Test

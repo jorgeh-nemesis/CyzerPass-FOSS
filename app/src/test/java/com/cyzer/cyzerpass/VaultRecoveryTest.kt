@@ -76,22 +76,22 @@ class VaultRecoveryTest {
 
     @Test
     fun websiteSurvivesAnEncryptedRoundTripAndOldVaultsGetNoneByDefault() {
-        val withSite = PasswordEntry(title = "GitHub", username = "u", password = "p", website = "github.com")
+        val withSite = PasswordEntry(title = "GitHub", username = "u", password = "p", websites = listOf("github.com"))
         val bytes = CryptoManager.encrypt(
             VaultSerialization.gson.toJson(listOf(withSite)).toByteArray(Charsets.UTF_8), key
         )
-        assertEquals("github.com", decode(bytes).single().website)
+        assertEquals(listOf("github.com"), decode(bytes).single().websites)
 
         val legacyJson = """[{"id":1,"title":"Work email","username":"u","password":"p","schemaVersion":2}]"""
         val legacy = VaultSerialization.gson.fromJson(legacyJson, Array<PasswordEntry>::class.java).toList()
-        assertEquals("", VaultSchema.migrate(legacy).single().website)
+        assertEquals(emptyList<String>(), VaultSchema.migrate(legacy).single().websites)
 
         val domainTitle = """[{"id":2,"title":"github.com","username":"u","password":"p","schemaVersion":2}]"""
         val migrated = VaultSchema.migrate(
             VaultSerialization.gson.fromJson(domainTitle, Array<PasswordEntry>::class.java).toList()
         )
-        assertEquals("github.com", migrated.single().website)
+        assertEquals(listOf("github.com"), migrated.single().websites)
         assertEquals(VaultSchema.CURRENT, migrated.single().schemaVersion)
-        assertArrayEquals(arrayOf("github.com"), migrated.map { it.website }.toTypedArray())
+        assertArrayEquals(arrayOf("github.com"), migrated.flatMap { it.websites }.toTypedArray())
     }
 }

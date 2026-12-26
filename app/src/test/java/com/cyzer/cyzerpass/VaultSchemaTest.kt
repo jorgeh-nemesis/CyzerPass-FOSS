@@ -91,6 +91,60 @@ class VaultSchemaTest {
     }
 
     @Test
+    fun legacySingleWebsiteMigratesToLinkedSites() {
+        val json = """[{"id":1,"title":"GitHub","username":"u","password":"p","website":"github.com","schemaVersion":4}]"""
+        val type = object : TypeToken<List<PasswordEntry>>() {}.type
+        val entries: List<PasswordEntry> = VaultSerialization.gson.fromJson(json, type)
+        assertEquals(listOf("github.com"), entries.single().websites)
+        val migrated = VaultSchema.migrate(entries).single()
+        assertEquals(listOf("github.com"), migrated.websites)
+        assertEquals(5, migrated.schemaVersion)
+    }
+
+    @Test
+    fun identitiesArePreservedAndNeverHaveLoginSecretsOrSites() {
+        val identity = PasswordEntry(
+            title = "Me",
+            category = VaultCategories.IDENTITIES,
+            fullName = "Ada",
+            email = "ada@example.com",
+            password = "should-drop",
+            websites = listOf("example.com"),
+            passwordHistory = listOf(PasswordHistoryItem("old", 1L)),
+            schemaVersion = 4
+        )
+        val migrated = VaultSchema.migrate(listOf(identity)).single()
+        assertEquals(VaultCategories.IDENTITIES, migrated.category)
+        assertTrue(migrated.isIdentity)
+        assertFalse(migrated.isLogin)
+        assertFalse(migrated.isCard)
+        assertEquals("Ada", migrated.fullName)
+        assertEquals("", migrated.password)
+        // Schema migration keeps login-only fields only for logins when normalizing.
+        assertEquals(emptyList<String>(), migrated.websites)
+        assertTrue(migrated.passwordHistory.isEmpty())
+        assertTrue(CategoryFilter.Identities.matches(migrated))
+        assertFalse(CategoryFilter.Logins.matches(migrated))
+    }
+
+    @Test
+    fun customFieldsAndHistorySurviveJsonRoundTrip() {
+        val entry = PasswordEntry(
+            title = "GitHub",
+            username = "u",
+            password = "new",
+            websites = listOf("github.com"),
+            customFields = listOf(CustomField("Recovery", "abc", isSecret = true)),
+            passwordHistory = listOf(PasswordHistoryItem("old", 123L)),
+            schemaVersion = VaultSchema.CURRENT
+        )
+        val json = VaultSerialization.gson.toJson(listOf(entry))
+        val type = object : TypeToken<List<PasswordEntry>>() {}.type
+        val decoded: List<PasswordEntry> = VaultSerialization.gson.fromJson(json, type)
+        assertEquals(entry, decoded.single())
+    }
+
+    @Test
     fun legacyJsonWithoutNewFieldsDeserializesWithSafeDefaults() {
         // A v1 vault predates schemaVersion and all card fields. Gson's unsafe
         // instantiation would make the String fields null if we didn't use the
@@ -104,6 +158,94 @@ class VaultSchemaTest {
         assertEquals("", entry.cardCvv)
         assertEquals("", entry.totpSecret)
         assertEquals(0, entry.schemaVersion)
+        assertTrue(entry.websites.isEmpty())
+        assertFalse(entry.hideFromAutofill)
+        assertTrue(entry.customFields.isEmpty())
+        assertTrue(entry.passwordHistory.isEmpty())
+        assertEquals("", entry.fullName)
+        assertEquals("", entry.email)
+        assertEquals("", entry.phone)
+        assertEquals("", entry.company)
+        assertEquals("", entry.addressLine1)
+        assertEquals("", entry.addressLine2)
+        assertEquals("", entry.city)
+        assertEquals("", entry.state)
+        assertEquals("", entry.postalCode)
+        assertEquals("", entry.country)
+    }
+}
+
+class PasswordHistoryTest {
+
+    @Test
+    fun changingPasswordPushesPreviousIntoHistory() {
+        val existing = PasswordEntry(title = "t", password = "one")
+        val updated = existing.copy(password = "two")
+        val history = PasswordHistory.mergeForUpdate(existing, updated, now = 10L)
+        assertEquals(listOf(PasswordHistoryItem("one", 10L)), history)
+    }
+
+    @Test
+    fun unchangedPasswordDoesNotAddHistory() {
+        val existing = PasswordEntry(title = "t", password = "one")
+        assertTrue(PasswordHistory.mergeForUpdate(existing, existing.copy(notes = "x")).isEmpty())
+    }
+
+    @Test
+    fun historyIsCappedAtFiveMostRecent() {
+        val existing = PasswordEntry(
+            title = "t",
+            password = "p1",
+            passwordHistory = listOf(
+                PasswordHistoryItem("p0", 0L),
+                PasswordHistoryItem("p-1", -1L),
+                PasswordHistoryItem("p-2", -2L),
+                PasswordHistoryItem("p-3", -3L)
+            )
+        )
+        val merged = PasswordHistory.mergeForUpdate(existing, existing.copy(password = "p2"), now = 5L)
+        assertEquals(5, merged.size)
+        assertEquals("p1", merged.first().password)
+        assertEquals(5L, merged.first().replacedAt)
+        assertEquals("p-3", merged.last().password)
+
+        val many = (1..8).map { PasswordHistoryItem("p$it", it.toLong()) }
+        assertEquals(5, PasswordHistory.capped(many).size)
+        assertEquals("p1", PasswordHistory.capped(many).first().password)
+        assertEquals("p5", PasswordHistory.capped(many).last().password)
+    }
+
+    @Test
+    fun restoreDuringEditIsTrustedWithoutDuplicatingCurrent() {
+        val existing = PasswordEntry(title = "t", password = "current")
+        val restored = PasswordHistory.restore(
+            PasswordEntry(title = "t", password = "current", passwordHistory = listOf(PasswordHistoryItem("old", 1L))),
+            0,
+            now = 7L
+        )
+        val merged = PasswordHistory.mergeForUpdate(existing, restored, now = 8L)
+        assertEquals(listOf(PasswordHistoryItem("current", 7L)), merged)
+    }
+
+    @Test
+    fun restoringHistorySwapsCurrentPasswordIn() {
+        val entry = PasswordEntry(
+            title = "t",
+            password = "current",
+            passwordHistory = listOf(
+                PasswordHistoryItem("recent", 2L),
+                PasswordHistoryItem("older", 1L)
+            )
+        )
+        val restored = PasswordHistory.restore(entry, 1, now = 9L)
+        assertEquals("older", restored.password)
+        assertEquals(
+            listOf(
+                PasswordHistoryItem("current", 9L),
+                PasswordHistoryItem("recent", 2L)
+            ),
+            restored.passwordHistory
+        )
     }
 }
 

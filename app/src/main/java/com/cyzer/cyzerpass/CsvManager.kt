@@ -108,7 +108,8 @@ data class CsvImportPreview(
 }
 
 object CsvManager {
-    const val EXPORT_HEADER = "name,url,username,password,notes,totp,category,customLabel,cardHolder,cardNumber,cardExpiry,cardCvv"
+    const val EXPORT_HEADER = "name,url,username,password,notes,totp,category,customLabel,cardHolder,cardNumber,cardExpiry,cardCvv," +
+        "fullName,email,phone,company,addressLine1,addressLine2,city,state,postalCode,country,customFields"
 
     private val HEADER_ALIASES: Map<String, List<String>> = mapOf(
         "name" to listOf("name", "title", "account", "title/name"),
@@ -122,7 +123,18 @@ object CsvManager {
         "cardHolder" to listOf("cardholder", "card_holder", "card holder", "holder"),
         "cardNumber" to listOf("cardnumber", "card_number", "card number", "number"),
         "cardExpiry" to listOf("cardexpiry", "card_expiry", "card expiry", "expiry", "expiration"),
-        "cardCvv" to listOf("cardcvv", "card_cvv", "card cvv", "cvv", "cvc", "security code")
+        "cardCvv" to listOf("cardcvv", "card_cvv", "card cvv", "cvv", "cvc", "security code"),
+        "fullName" to listOf("fullname", "full_name", "full name", "identity_full_name"),
+        "email" to listOf("email", "e-mail", "email address", "identity_email"),
+        "phone" to listOf("phone", "telephone", "phone number", "mobile", "identity_phone"),
+        "company" to listOf("company", "organization", "identity_company"),
+        "addressLine1" to listOf("addressline1", "address_line1", "address line 1", "address1", "address", "identity_address1"),
+        "addressLine2" to listOf("addressline2", "address_line2", "address line 2", "address2", "identity_address2"),
+        "city" to listOf("city", "identity_city"),
+        "state" to listOf("state", "province", "state/province", "identity_state"),
+        "postalCode" to listOf("postalcode", "postal_code", "postal code", "zip", "zip code", "identity_postal_code"),
+        "country" to listOf("country", "identity_country"),
+        "customFields" to listOf("customfields", "custom_fields", "custom fields")
     )
 
     /** Plaintext CSV. Callers must show an explicit warning before writing it out. */
@@ -132,7 +144,7 @@ object CsvManager {
         for (entry in entries) {
             rows += listOf(
                 entry.title,
-                entry.website,
+                entry.websites.joinToString("\n"),
                 entry.username,
                 entry.password,
                 entry.notes,
@@ -142,7 +154,18 @@ object CsvManager {
                 entry.cardHolder,
                 entry.cardNumber,
                 entry.cardExpiry,
-                entry.cardCvv
+                entry.cardCvv,
+                entry.fullName,
+                entry.email,
+                entry.phone,
+                entry.company,
+                entry.addressLine1,
+                entry.addressLine2,
+                entry.city,
+                entry.state,
+                entry.postalCode,
+                entry.country,
+                if (entry.customFields.isEmpty()) "" else VaultSerialization.gson.toJson(entry.customFields)
             )
         }
         return Csv.encode(rows)
@@ -172,8 +195,10 @@ object CsvManager {
             val index = header.indexOfFirst { it in aliases }
             if (index >= 0) columnOf[field] = index
         }
-        // A usable CSV must at least identify a password or card number.
-        if ("password" !in columnOf && "cardNumber" !in columnOf) {
+        // A usable CSV must at least identify a password, card number or identity field.
+        val hasIdentityColumns = listOf("fullName", "email", "phone", "company", "addressLine1")
+            .any { it in columnOf }
+        if ("password" !in columnOf && "cardNumber" !in columnOf && !hasIdentityColumns) {
             return CsvImportPreview(emptyList(), rows.size - 1, emptySet())
         }
 
@@ -186,26 +211,46 @@ object CsvManager {
                 columnOf[field]?.let { row.getOrNull(it) }?.trim().orEmpty()
 
             val rawType = cell("category").lowercase()
-            val isCard = rawType == "card" || rawType == "credit card" || rawType == "cards" ||
-                (rawType.isEmpty() && cell("cardNumber").isNotEmpty() && cell("password").isEmpty())
-            // Bitwarden exports notes/identities too; Cyzer Pass doesn't store those as entries.
-            if (rawType == "note" || rawType == "secure note" || rawType == "identity") {
+            val isIdentity = rawType == "identity" || rawType == "identities"
+            val isCard = !isIdentity && (rawType == "card" || rawType == "credit card" || rawType == "cards" ||
+                (rawType.isEmpty() && cell("cardNumber").isNotEmpty() && cell("password").isEmpty()))
+            // Bitwarden secure notes have no Cyzer Pass counterpart.
+            if (rawType == "note" || rawType == "secure note") {
                 skipped++
                 continue
             }
 
-            val password = if (isCard) "" else cell("password")
+            val password = if (isCard || isIdentity) "" else cell("password")
             val cardNumber = if (isCard) cell("cardNumber").filterNot { it.isWhitespace() } else ""
-            val username = if (isCard) "" else cell("username")
+            val username = if (isCard || isIdentity) "" else cell("username")
             var title = cell("name")
             val rawUrl = cell("url").substringBefore(',').trim()
-            val website = if (isCard) "" else normalizeImportedSite(rawUrl)
-            if (title.isBlank() && website.isNotBlank()) title = website
+            val websites = if (isCard || isIdentity) emptyList() else normalizeImportedSites(rawUrl)
+            val fullName = if (isIdentity) cell("fullName") else ""
+            val email = if (isIdentity) cell("email") else ""
+            val phone = if (isIdentity) cell("phone") else ""
+            val company = if (isIdentity) cell("company") else ""
+            val addressLine1 = if (isIdentity) cell("addressLine1") else ""
+            val addressLine2 = if (isIdentity) cell("addressLine2") else ""
+            val city = if (isIdentity) cell("city") else ""
+            val state = if (isIdentity) cell("state") else ""
+            val postalCode = if (isIdentity) cell("postalCode") else ""
+            val country = if (isIdentity) cell("country") else ""
+            if (title.isBlank() && websites.isNotEmpty()) title = websites.first()
+            if (isIdentity && title.isBlank()) {
+                title = fullName.ifBlank { email }.ifBlank { phone }.ifBlank { company }
+            }
             if (title.isBlank() && username.isBlank() && password.isBlank() && cardNumber.isBlank()) {
                 skipped++
                 continue
             }
-            if (!isCard && password.isBlank() && username.isBlank() && website.isBlank()) {
+            if (!isCard && !isIdentity && password.isBlank() && username.isBlank() && websites.isEmpty()) {
+                skipped++
+                continue
+            }
+            if (isIdentity && title.isBlank() && email.isBlank() && phone.isBlank() &&
+                fullName.isBlank() && company.isBlank() && addressLine1.isBlank()
+            ) {
                 skipped++
                 continue
             }
@@ -216,7 +261,7 @@ object CsvManager {
                 continue
             }
 
-            val rawTotp = if (isCard) "" else cell("totp")
+            val rawTotp = if (isCard || isIdentity) "" else cell("totp")
             val totp = if (rawTotp.isNotEmpty() && Totp.isValid(rawTotp)) {
                 Totp.normalizeForStorage(rawTotp)
             } else {
@@ -229,14 +274,29 @@ object CsvManager {
                 username = username,
                 password = password,
                 notes = cell("notes"),
-                website = website,
-                category = if (isCard) VaultCategories.CARDS else VaultCategories.LOGINS,
+                websites = websites,
+                category = when {
+                    isCard -> VaultCategories.CARDS
+                    isIdentity -> VaultCategories.IDENTITIES
+                    else -> VaultCategories.LOGINS
+                },
                 customLabel = tag,
                 cardHolder = if (isCard) cell("cardHolder") else "",
                 cardNumber = cardNumber,
                 cardExpiry = if (isCard) cell("cardExpiry") else "",
                 cardCvv = if (isCard) cell("cardCvv") else "",
                 totpSecret = totp,
+                customFields = parseCustomFields(cell("customFields")),
+                fullName = fullName,
+                email = email,
+                phone = phone,
+                company = company,
+                addressLine1 = addressLine1,
+                addressLine2 = addressLine2,
+                city = city,
+                state = state,
+                postalCode = postalCode,
+                country = country,
                 createdAt = now + index,
                 schemaVersion = VaultSchema.CURRENT
             )
@@ -248,31 +308,63 @@ object CsvManager {
         return CsvImportPreview(entries, skipped, duplicateIndices)
     }
 
-    /** Conservative duplicate key: same title and username/website, or identical secret. */
+    /** Conservative duplicate key: same title and username/sites, or identical secret. */
     fun isDuplicate(existing: PasswordEntry, candidate: PasswordEntry): Boolean {
-        if (existing.isCard != candidate.isCard) return false
+        if (existing.isCard != candidate.isCard || existing.isIdentity != candidate.isIdentity) return false
         if (existing.isCard) {
             return candidate.cardNumber.isNotBlank() &&
                 existing.cardNumber.filterNot { it.isWhitespace() } == candidate.cardNumber
         }
+        if (existing.isIdentity) {
+            return existing.title.equals(candidate.title, ignoreCase = true) &&
+                existing.email.equals(candidate.email, ignoreCase = true)
+        }
+        val sameSites = sitesKey(existing) == sitesKey(candidate)
         if (existing.password.isNotBlank() && existing.password == candidate.password &&
             existing.username.equals(candidate.username, ignoreCase = true) &&
-            existing.website.equals(candidate.website, ignoreCase = true)
+            sameSites
         ) return true
         return existing.title.equals(candidate.title, ignoreCase = true) &&
             existing.username.equals(candidate.username, ignoreCase = true) &&
-            existing.website.equals(candidate.website, ignoreCase = true)
+            sameSites
+    }
+
+    private fun sitesKey(entry: PasswordEntry): Set<String> =
+        entry.websites.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+
+    private fun parseCustomFields(raw: String): List<CustomField> {
+        if (raw.isBlank()) return emptyList()
+        val array = runCatching { com.google.gson.JsonParser.parseString(raw) }
+            .getOrNull()
+            ?.takeIf { it.isJsonArray }
+            ?.asJsonArray
+            ?: return emptyList()
+        return array.mapNotNull { element ->
+            val obj = element.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+            val label = obj.get("label")?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
+            if (label.isEmpty()) return@mapNotNull null
+            val value = obj.get("value")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+            val secret = obj.get("isSecret")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
+            CustomField(label, value, secret)
+        }
     }
 
     private fun normalizeHeader(raw: String): String =
         raw.trim().trimStart('\uFEFF').lowercase().replace(Regex("\\s+"), " ")
 
-    private fun normalizeImportedSite(raw: String): String {
-        if (raw.isBlank()) return ""
-        // Bitwarden uses androidapp://com.example for app-bound logins.
-        if (raw.startsWith("androidapp://", ignoreCase = true)) {
-            return AutofillMatcher.normalizeSite(raw.substringAfter("://"))
-        }
-        return AutofillMatcher.normalizeSite(raw)
+    private fun normalizeImportedSites(raw: String): List<String> {
+        if (raw.isBlank()) return emptyList()
+        // Multiple linked sites are newline-separated in Cyzer Pass exports; Chrome uses commas.
+        return raw.split('\n', ',').mapNotNull { part ->
+            val value = part.trim()
+            if (value.isEmpty()) return@mapNotNull null
+            // Bitwarden uses androidapp://com.example for app-bound logins.
+            val site = if (value.startsWith("androidapp://", ignoreCase = true)) {
+                AutofillMatcher.normalizeSite(value.substringAfter("://"))
+            } else {
+                AutofillMatcher.normalizeSite(value)
+            }
+            site.takeIf { it.isNotEmpty() }
+        }.distinct()
     }
 }

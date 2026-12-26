@@ -94,6 +94,8 @@ fun PasswordApp(viewModel: MainViewModel) {
     val cardNumberCopiedMsg = stringResource(R.string.card_number_copied)
     val cardExpiryCopiedMsg = stringResource(R.string.card_expiry_copied)
     val cardCvvCopiedMsg = stringResource(R.string.card_cvv_copied)
+    val emailCopiedMsg = stringResource(R.string.email_copied)
+    val phoneCopiedMsg = stringResource(R.string.phone_copied)
     val backupSuccessMsg = stringResource(R.string.backup_successful)
     val backupFailedMsg = stringResource(R.string.backup_failed)
     val restoreSuccessMsg = stringResource(R.string.restore_successful)
@@ -381,6 +383,34 @@ fun PasswordApp(viewModel: MainViewModel) {
                                     )
                                     Toast.makeText(context, cardCvvCopiedMsg, Toast.LENGTH_SHORT).show()
                                 },
+                                onCopyEmail = {
+                                    ClipboardGuard.copySensitive(
+                                        context = context,
+                                        label = "email",
+                                        text = entry.email
+                                    )
+                                    Toast.makeText(context, emailCopiedMsg, Toast.LENGTH_SHORT).show()
+                                },
+                                onCopyPhone = {
+                                    ClipboardGuard.copySensitive(
+                                        context = context,
+                                        label = "phone",
+                                        text = entry.phone
+                                    )
+                                    Toast.makeText(context, phoneCopiedMsg, Toast.LENGTH_SHORT).show()
+                                },
+                                onCopyCustomField = { field ->
+                                    ClipboardGuard.copySensitive(
+                                        context = context,
+                                        label = field.label,
+                                        text = field.value
+                                    )
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.field_copied, field.label),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                },
                                 onShare = { sharingEntry.value = entry },
                                 showDragHandle = isReorderMode,
                                 dragHandleModifier = if (isReorderMode) Modifier.draggableHandle() else Modifier,
@@ -531,12 +561,13 @@ private fun CategoryFilterRow(
             CategoryFilter.All -> 0
             CategoryFilter.Logins -> 1
             CategoryFilter.Cards -> 2
-            CategoryFilter.Favorites -> 3
+            CategoryFilter.Identities -> 3
+            CategoryFilter.Favorites -> 4
             is CategoryFilter.Custom -> {
                 val index = customTags.indexOfFirst {
                     it.label.equals(selected.label, ignoreCase = true)
                 }
-                if (index >= 0) index + 4 else null
+                if (index >= 0) index + 5 else null
             }
         }
     }
@@ -568,6 +599,13 @@ private fun CategoryFilterRow(
                 label = stringResource(R.string.category_cards),
                 selected = selected == CategoryFilter.Cards,
                 onClick = { onSelected(CategoryFilter.Cards) }
+            )
+        }
+        item {
+            CategoryChip(
+                label = stringResource(R.string.category_identities),
+                selected = selected == CategoryFilter.Identities,
+                onClick = { onSelected(CategoryFilter.Identities) }
             )
         }
         item {

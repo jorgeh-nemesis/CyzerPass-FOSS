@@ -169,7 +169,10 @@ class CyzerPassAutofillService : AutofillService() {
                         title = target.webDomain ?: appLabel(target.appPackage) ?: getString(R.string.app_name),
                         username = username.orEmpty(),
                         password = password,
-                        website = AutofillMatcher.siteForRequest(target.webDomain, target.appPackage),
+                        websites = listOfNotNull(
+                            AutofillMatcher.siteForRequest(target.webDomain, target.appPackage)
+                                .takeIf { it.isNotEmpty() }
+                        ),
                         category = VaultCategories.LOGINS
                     )
                 )

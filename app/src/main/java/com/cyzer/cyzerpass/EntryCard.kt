@@ -43,6 +43,9 @@ fun EntryCard(
     onCopyCardNumber: () -> Unit,
     onCopyCardExpiry: () -> Unit,
     onCopyCardCvv: () -> Unit,
+    onCopyEmail: () -> Unit,
+    onCopyPhone: () -> Unit,
+    onCopyCustomField: (CustomField) -> Unit,
     onShare: () -> Unit,
     modifier: Modifier = Modifier,
     showDragHandle: Boolean = false,
@@ -131,6 +134,31 @@ fun EntryCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                } else if (entry.isIdentity) {
+                    val primary = entry.fullName.ifBlank { entry.email }
+                    if (primary.isNotBlank()) {
+                        Text(
+                            text = primary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    val secondary = listOf(
+                        entry.email.takeIf { it.isNotBlank() && it != primary },
+                        entry.phone.takeIf { it.isNotBlank() },
+                        entry.company.takeIf { it.isNotBlank() }
+                    ).filterNotNull().joinToString(" · ")
+                    if (secondary.isNotBlank()) {
+                        Text(
+                            text = secondary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 } else {
                     Text(
                         text = entry.username,
@@ -139,105 +167,187 @@ fun EntryCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (entry.hideFromAutofill) {
+                        Text(
+                            text = stringResource(R.string.autofill_hidden_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
                     if (entry.totpSecret.isNotBlank()) {
                         Spacer(modifier = Modifier.height(4.dp))
                         TotpCodeRow(secret = entry.totpSecret)
                     }
                 }
+                entry.customFields
+                    .filter { !it.isSecret && it.value.isNotBlank() }
+                    .take(2)
+                    .forEach { field ->
+                        Text(
+                            text = "${field.label}: ${field.value}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
             }
 
             Spacer(modifier = Modifier.width(4.dp))
 
-            if (entry.isCard) {
-                var menuExpanded by remember { mutableStateOf(false) }
-                Box {
-                    IconButton(onClick = { menuExpanded = true }) {
-                        Icon(
-                            Icons.Default.MoreVert,
-                            contentDescription = stringResource(R.string.more_actions)
-                        )
-                    }
-                    GlassDropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false }
-                    ) {
-                        if (entry.cardNumber.isNotBlank()) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.copy_card_number)) },
-                                onClick = { menuExpanded = false; onCopyCardNumber() }
+            when {
+                entry.isCard -> {
+                    var menuExpanded by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = stringResource(R.string.more_actions)
                             )
                         }
-                        if (entry.cardExpiry.isNotBlank()) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.copy_card_expiry)) },
-                                onClick = { menuExpanded = false; onCopyCardExpiry() }
-                            )
-                        }
-                        if (entry.cardCvv.isNotBlank()) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.copy_card_cvv)) },
-                                onClick = { menuExpanded = false; onCopyCardCvv() }
-                            )
-                        }
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.edit)) },
-                            onClick = { menuExpanded = false; onEdit() }
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(R.string.delete),
-                                    color = MaterialTheme.colorScheme.error
+                        GlassDropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            if (entry.cardNumber.isNotBlank()) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.copy_card_number)) },
+                                    onClick = { menuExpanded = false; onCopyCardNumber() }
                                 )
-                            },
-                            onClick = { menuExpanded = false; onDelete() }
-                        )
+                            }
+                            if (entry.cardExpiry.isNotBlank()) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.copy_card_expiry)) },
+                                    onClick = { menuExpanded = false; onCopyCardExpiry() }
+                                )
+                            }
+                            if (entry.cardCvv.isNotBlank()) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.copy_card_cvv)) },
+                                    onClick = { menuExpanded = false; onCopyCardCvv() }
+                                )
+                            }
+                            entry.customFields.filter { it.value.isNotBlank() }.forEach { field ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.copy_field, field.label)) },
+                                    onClick = { menuExpanded = false; onCopyCustomField(field) }
+                                )
+                            }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.edit)) },
+                                onClick = { menuExpanded = false; onEdit() }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(R.string.delete),
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                onClick = { menuExpanded = false; onDelete() }
+                            )
+                        }
                     }
                 }
-            } else {
-                if (entry.username.isNotBlank()) {
+                entry.isIdentity -> {
+                    var menuExpanded by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = stringResource(R.string.more_actions)
+                            )
+                        }
+                        GlassDropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            if (entry.email.isNotBlank()) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.copy_email)) },
+                                    onClick = { menuExpanded = false; onCopyEmail() }
+                                )
+                            }
+                            if (entry.phone.isNotBlank()) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.copy_phone)) },
+                                    onClick = { menuExpanded = false; onCopyPhone() }
+                                )
+                            }
+                            entry.customFields.filter { it.value.isNotBlank() }.forEach { field ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.copy_field, field.label)) },
+                                    onClick = { menuExpanded = false; onCopyCustomField(field) }
+                                )
+                            }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.edit)) },
+                                onClick = { menuExpanded = false; onEdit() }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(R.string.delete),
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                onClick = { menuExpanded = false; onDelete() }
+                            )
+                        }
+                    }
+                }
+                else -> {
+                    if (entry.username.isNotBlank()) {
+                        CopyActionButton(
+                            icon = Icons.Default.Person,
+                            description = stringResource(R.string.copy_username),
+                            onClick = onCopyUsername
+                        )
+                    }
                     CopyActionButton(
-                        icon = Icons.Default.Person,
-                        description = stringResource(R.string.copy_username),
-                        onClick = onCopyUsername
+                        icon = Icons.Default.VpnKey,
+                        description = stringResource(R.string.copy_password),
+                        onClick = onCopy
                     )
-                }
-                CopyActionButton(
-                    icon = Icons.Default.VpnKey,
-                    description = stringResource(R.string.copy_password),
-                    onClick = onCopy
-                )
-                var menuExpanded by remember { mutableStateOf(false) }
-                Box {
-                    IconButton(onClick = { menuExpanded = true }) {
-                        Icon(
-                            Icons.Default.MoreVert,
-                            contentDescription = stringResource(R.string.more_actions)
-                        )
-                    }
-                    GlassDropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.show_qr)) },
-                            onClick = { menuExpanded = false; onShare() }
-                        )
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.edit)) },
-                            onClick = { menuExpanded = false; onEdit() }
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(R.string.delete),
-                                    color = MaterialTheme.colorScheme.error
+                    var menuExpanded by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = stringResource(R.string.more_actions)
+                            )
+                        }
+                        GlassDropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.show_qr)) },
+                                onClick = { menuExpanded = false; onShare() }
+                            )
+                            entry.customFields.filter { it.value.isNotBlank() }.forEach { field ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.copy_field, field.label)) },
+                                    onClick = { menuExpanded = false; onCopyCustomField(field) }
                                 )
-                            },
-                            onClick = { menuExpanded = false; onDelete() }
-                        )
+                            }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.edit)) },
+                                onClick = { menuExpanded = false; onEdit() }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(R.string.delete),
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                onClick = { menuExpanded = false; onDelete() }
+                            )
+                        }
                     }
                 }
             }
@@ -329,7 +439,11 @@ private fun LeadingIconTile(entry: PasswordEntry) {
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
-                imageVector = if (entry.isCard) Icons.Default.CreditCard else Icons.Default.Key,
+                imageVector = when {
+                    entry.isCard -> Icons.Default.CreditCard
+                    entry.isIdentity -> Icons.Default.Badge
+                    else -> Icons.Default.Key
+                },
                 contentDescription = null,
                 tint = if (entry.isFavorite) CyzerColors.Accent else CyzerColors.TextSecondary,
                 modifier = Modifier.size(22.dp)
@@ -371,7 +485,11 @@ private fun CopyActionButton(
 private fun categoryDisplayName(entry: PasswordEntry): String {
     val tag = entry.customLabel
     if (!tag.isNullOrBlank()) return tag
-    return if (entry.isCard) stringResource(R.string.category_cards) else stringResource(R.string.category_logins)
+    return when {
+        entry.isCard -> stringResource(R.string.category_cards)
+        entry.isIdentity -> stringResource(R.string.category_identities)
+        else -> stringResource(R.string.category_logins)
+    }
 }
 
 private fun maskedCardNumber(number: String): String {

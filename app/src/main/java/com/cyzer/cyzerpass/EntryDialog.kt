@@ -11,11 +11,15 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Security
@@ -42,9 +46,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 
 private const val OPTION_LOGINS = "logins"
 private const val OPTION_CARDS = "cards"
+private const val OPTION_IDENTITIES = "identities"
 private const val OPTION_CUSTOM = "custom"
 
 // Glass surface shared by the two overflow-menu dialogs so they match the QR
@@ -63,11 +70,27 @@ fun EntryDialog(
     var username by rememberSaveable { mutableStateOf(initialEntry?.username ?: "") }
     var password by rememberSaveable { mutableStateOf(initialEntry?.password ?: "") }
     var notes by rememberSaveable { mutableStateOf(initialEntry?.notes ?: "") }
-    var website by rememberSaveable { mutableStateOf(initialEntry?.website ?: "") }
+    val websites = remember { mutableStateListOf<String>().apply { addAll(initialEntry?.websites.orEmpty()) } }
+    var siteInput by rememberSaveable { mutableStateOf("") }
+    var hideFromAutofill by rememberSaveable { mutableStateOf(initialEntry?.hideFromAutofill ?: false) }
+    val customFields = remember { mutableStateListOf<CustomField>().apply { addAll(initialEntry?.customFields.orEmpty()) } }
+    val passwordHistory = remember { mutableStateListOf<PasswordHistoryItem>().apply { addAll(initialEntry?.passwordHistory.orEmpty()) } }
+    // Identity fields
+    var fullName by rememberSaveable { mutableStateOf(initialEntry?.fullName ?: "") }
+    var email by rememberSaveable { mutableStateOf(initialEntry?.email ?: "") }
+    var phone by rememberSaveable { mutableStateOf(initialEntry?.phone ?: "") }
+    var company by rememberSaveable { mutableStateOf(initialEntry?.company ?: "") }
+    var addressLine1 by rememberSaveable { mutableStateOf(initialEntry?.addressLine1 ?: "") }
+    var addressLine2 by rememberSaveable { mutableStateOf(initialEntry?.addressLine2 ?: "") }
+    var city by rememberSaveable { mutableStateOf(initialEntry?.city ?: "") }
+    var state by rememberSaveable { mutableStateOf(initialEntry?.state ?: "") }
+    var postalCode by rememberSaveable { mutableStateOf(initialEntry?.postalCode ?: "") }
+    var country by rememberSaveable { mutableStateOf(initialEntry?.country ?: "") }
     var option by rememberSaveable {
         mutableStateOf(
             when {
                 initialEntry?.isCard == true -> OPTION_CARDS
+                initialEntry?.isIdentity == true -> OPTION_IDENTITIES
                 initialEntry?.customLabel?.isNotBlank() == true -> OPTION_CUSTOM
                 else -> OPTION_LOGINS
             }
@@ -81,7 +104,6 @@ fun EntryDialog(
     var cardExpiry by rememberSaveable { mutableStateOf(initialEntry?.cardExpiry ?: "") }
     var cardCvv by rememberSaveable { mutableStateOf(initialEntry?.cardCvv ?: "") }
     var totpSecret by rememberSaveable { mutableStateOf(initialEntry?.totpSecret ?: "") }
-    var showAutofillDialog by rememberSaveable { mutableStateOf(false) }
     var showTotpDialog by rememberSaveable { mutableStateOf(false) }
 
     var overflowMenuExpanded by remember { mutableStateOf(false) }
@@ -93,6 +115,7 @@ fun EntryDialog(
     val keyboard = LocalSoftwareKeyboardController.current
 
     val titleFocus = remember { FocusRequester() }
+    val fullNameFocus = remember { FocusRequester() }
     val usernameFocus = remember { FocusRequester() }
     val passwordFocus = remember { FocusRequester() }
     val cardHolderFocus = remember { FocusRequester() }
@@ -122,12 +145,13 @@ fun EntryDialog(
     // values, so the sheet itself only has to validate its visible fields.
     val canSave = title.isNotBlank() && !customInvalid && when (option) {
         OPTION_LOGINS -> username.isNotBlank() && password.isNotBlank()
-        OPTION_CARDS -> true
+        OPTION_CARDS, OPTION_IDENTITIES -> true
         else -> VaultTags.isValid(customLabel)
     }
 
     val categoryLabel = when (option) {
         OPTION_CARDS -> stringResource(R.string.category_cards)
+        OPTION_IDENTITIES -> stringResource(R.string.category_identities)
         OPTION_CUSTOM -> stringResource(R.string.category_custom_option)
         else -> stringResource(R.string.category_logins)
     }
@@ -157,7 +181,7 @@ fun EntryDialog(
     // The sheet is its own window; blur its content while a nested overflow menu or
     // setup dialog is open so those glass surfaces have a real backdrop to show.
     val blurSheetContent = rememberGlassEnabled() &&
-        (overflowMenuExpanded || showAutofillDialog || showTotpDialog)
+        (overflowMenuExpanded || showTotpDialog)
 
     ModalBottomSheet(
         onDismissRequest = { hideThen() },
@@ -207,7 +231,7 @@ fun EntryDialog(
                         }
                     )
                 }
-                if (option != OPTION_CARDS) {
+                if (option != OPTION_CARDS && option != OPTION_IDENTITIES) {
                     Box {
                         IconButton(onClick = { overflowMenuExpanded = true }) {
                             Icon(
@@ -220,24 +244,6 @@ fun EntryDialog(
                             expanded = overflowMenuExpanded,
                             onDismissRequest = { overflowMenuExpanded = false }
                         ) {
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(Icons.Default.Language, contentDescription = null)
-                                },
-                                text = { Text(stringResource(R.string.autofill_label)) },
-                                trailingIcon = {
-                                    Text(
-                                        text = website.takeIf { it.isNotBlank() }
-                                            ?: stringResource(R.string.menu_add),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (website.isNotBlank()) CyzerColors.Accent else CyzerColors.TextSecondary
-                                    )
-                                },
-                                onClick = {
-                                    overflowMenuExpanded = false
-                                    showAutofillDialog = true
-                                }
-                            )
                             DropdownMenuItem(
                                 leadingIcon = {
                                     Icon(Icons.Default.Security, contentDescription = null)
@@ -274,7 +280,11 @@ fun EntryDialog(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions(
                     onNext = {
-                        if (option == OPTION_CARDS) cardHolderFocus.requestFocus() else usernameFocus.requestFocus()
+                        when (option) {
+                            OPTION_CARDS -> cardHolderFocus.requestFocus()
+                            OPTION_IDENTITIES -> fullNameFocus.requestFocus()
+                            else -> usernameFocus.requestFocus()
+                        }
                     }
                 ),
                 modifier = Modifier
@@ -317,6 +327,10 @@ fun EntryDialog(
                         onClick = { option = OPTION_CARDS; customLabel = ""; categoryMenuExpanded = false }
                     )
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.category_identities)) },
+                        onClick = { option = OPTION_IDENTITIES; customLabel = ""; categoryMenuExpanded = false }
+                    )
+                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.category_custom_option)) },
                         onClick = { option = OPTION_CUSTOM; tagMenuExpanded = true; categoryMenuExpanded = false }
                     )
@@ -338,7 +352,11 @@ fun EntryDialog(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(
                             onNext = {
-                                if (option == OPTION_CARDS) cardHolderFocus.requestFocus() else usernameFocus.requestFocus()
+                                when (option) {
+                                    OPTION_CARDS -> cardHolderFocus.requestFocus()
+                                    OPTION_IDENTITIES -> fullNameFocus.requestFocus()
+                                    else -> usernameFocus.requestFocus()
+                                }
                             }
                         ),
                         modifier = Modifier
@@ -392,10 +410,10 @@ fun EntryDialog(
                 color = MaterialTheme.colorScheme.outline
             )
             SectionLabel(
-                if (option == OPTION_CARDS) {
-                    stringResource(R.string.section_card)
-                } else {
-                    stringResource(R.string.section_credentials)
+                when (option) {
+                    OPTION_CARDS -> stringResource(R.string.section_card)
+                    OPTION_IDENTITIES -> stringResource(R.string.section_identity)
+                    else -> stringResource(R.string.section_credentials)
                 }
             )
 
@@ -456,6 +474,106 @@ fun EntryDialog(
                             .focusRequester(cardCvvFocus)
                     )
                 }
+            } else if (option == OPTION_IDENTITIES) {
+                OutlinedTextField(
+                    value = fullName,
+                    onValueChange = { fullName = it },
+                    label = { Text(stringResource(R.string.full_name)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(fullNameFocus)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text(stringResource(R.string.email)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Next
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = phone,
+                    onValueChange = { phone = it },
+                    label = { Text(stringResource(R.string.phone)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Phone,
+                        imeAction = ImeAction.Next
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = company,
+                    onValueChange = { company = it },
+                    label = { Text(stringResource(R.string.company)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = addressLine1,
+                    onValueChange = { addressLine1 = it },
+                    label = { Text(stringResource(R.string.address_line1)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = addressLine2,
+                    onValueChange = { addressLine2 = it },
+                    label = { Text(stringResource(R.string.address_line2)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = city,
+                        onValueChange = { city = it },
+                        label = { Text(stringResource(R.string.city)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1.4f)
+                    )
+                    OutlinedTextField(
+                        value = state,
+                        onValueChange = { state = it },
+                        label = { Text(stringResource(R.string.state)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = postalCode,
+                        onValueChange = { postalCode = it },
+                        label = { Text(stringResource(R.string.postal_code)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = country,
+                        onValueChange = { country = it },
+                        label = { Text(stringResource(R.string.country)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier.weight(1.4f)
+                    )
+                }
             } else {
                 OutlinedTextField(
                     value = username,
@@ -498,6 +616,241 @@ fun EntryDialog(
                     Spacer(modifier = Modifier.height(6.dp))
                     PasswordStrengthIndicator(password)
                 }
+
+                if (passwordHistory.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.section_password_history),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val historyFormat = remember {
+                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                    }
+                    passwordHistory.forEachIndexed { index, item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022",
+                                    style = MonoCredentialStyle,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.password_history_from,
+                                        historyFormat.format(Date(item.replacedAt))
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(onClick = {
+                                val current = (initialEntry ?: PasswordEntry(title = "")).copy(
+                                    password = password,
+                                    passwordHistory = passwordHistory.toList()
+                                )
+                                val restored = PasswordHistory.restore(current, index)
+                                password = restored.password
+                                passwordHistory.clear()
+                                passwordHistory.addAll(restored.passwordHistory)
+                            }) {
+                                Text(stringResource(R.string.password_history_restore))
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+            }
+
+            if (option != OPTION_CARDS && option != OPTION_IDENTITIES) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 14.dp),
+                    color = MaterialTheme.colorScheme.outline
+                )
+
+                val normalizedSite = AutofillMatcher.normalizeSite(siteInput)
+                val siteUsable = normalizedSite.isNotEmpty() && AutofillMatcher.isUsableSite(normalizedSite)
+                val siteDuplicate = websites.any { it.equals(normalizedSite, ignoreCase = true) }
+                val siteInvalid = siteInput.isNotBlank() && (!siteUsable || siteDuplicate)
+
+                SectionLabel(stringResource(R.string.autofill_label))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.hide_from_autofill),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.hide_from_autofill_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = hideFromAutofill,
+                        onCheckedChange = { hideFromAutofill = it }
+                    )
+                }
+
+                if (websites.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    websites.forEachIndexed { index, site ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = CyzerColors.SurfaceHighlight,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 12.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = site,
+                                    style = MonoCredentialStyle,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(onClick = { websites.removeAt(index) }) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.remove_site),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+                OutlinedTextField(
+                    value = siteInput,
+                    onValueChange = { siteInput = it.take(MAX_WEBSITE_LENGTH) },
+                    label = { Text(stringResource(R.string.website_or_app)) },
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                when {
+                                    siteInvalid && siteDuplicate -> R.string.autofill_site_duplicate
+                                    siteInvalid -> R.string.autofill_invalid
+                                    else -> R.string.website_or_app_hint
+                                }
+                            )
+                        )
+                    },
+                    isError = siteInvalid,
+                    singleLine = true,
+                    textStyle = LocalTextStyle.current.merge(MonoCredentialStyle),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = {
+                        if (!siteInvalid && siteUsable) {
+                            websites.add(normalizedSite)
+                            siteInput = ""
+                        }
+                    }),
+                    trailingIcon = {
+                        IconButton(
+                            onClick = {
+                                if (siteUsable && !siteDuplicate) {
+                                    websites.add(normalizedSite)
+                                    siteInput = ""
+                                }
+                            },
+                            enabled = siteUsable && !siteDuplicate
+                        ) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = stringResource(R.string.add_site)
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 14.dp),
+                color = MaterialTheme.colorScheme.outline
+            )
+
+            SectionLabel(stringResource(R.string.section_custom_fields))
+            customFields.forEachIndexed { index, field ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = field.label,
+                            onValueChange = { customFields[index] = field.copy(label = it) },
+                            label = { Text(stringResource(R.string.field_name)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = field.value,
+                            onValueChange = { customFields[index] = field.copy(value = it) },
+                            label = { Text(stringResource(R.string.field_value)) },
+                            singleLine = true,
+                            visualTransformation = if (field.isSecret) {
+                                PasswordVisualTransformation()
+                            } else {
+                                VisualTransformation.None
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    Column {
+                        IconButton(onClick = {
+                            customFields[index] = field.copy(isSecret = !field.isSecret)
+                        }) {
+                            Icon(
+                                imageVector = if (field.isSecret) Icons.Default.Lock else Icons.Default.LockOpen,
+                                contentDescription = if (field.isSecret) {
+                                    stringResource(R.string.field_is_secret)
+                                } else {
+                                    stringResource(R.string.field_is_public)
+                                },
+                                tint = if (field.isSecret) CyzerColors.Accent else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { customFields.removeAt(index) }) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.remove_field),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+            TextButton(onClick = { customFields.add(CustomField("", "", false)) }) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.add_custom_field))
             }
 
             HorizontalDivider(
@@ -530,7 +883,14 @@ fun EntryDialog(
                 Button(
                     onClick = {
                         if (!canSave) return@Button
-                        val baseCategory = if (option == OPTION_CARDS) VaultCategories.CARDS else VaultCategories.LOGINS
+                        val isCard = option == OPTION_CARDS
+                        val isIdentity = option == OPTION_IDENTITIES
+                        val isLoginLike = !isCard && !isIdentity
+                        val baseCategory = when {
+                            isCard -> VaultCategories.CARDS
+                            isIdentity -> VaultCategories.IDENTITIES
+                            else -> VaultCategories.LOGINS
+                        }
                         val tag = if (option == OPTION_CUSTOM && VaultTags.isValid(customLabel)) {
                             VaultTags.normalize(customLabel)
                         } else {
@@ -538,25 +898,46 @@ fun EntryDialog(
                         }
                         val entry = (initialEntry ?: PasswordEntry(title = "", username = "", password = "")).copy(
                             title = title.trim(),
-                            username = if (option == OPTION_CARDS) "" else username.trim(),
-                            password = if (option == OPTION_CARDS) "" else password,
+                            username = if (isLoginLike) username.trim() else "",
+                            password = if (isLoginLike) password else "",
                             // Stored normalized (host or package id) so autofill compares like with like.
-                            website = if (option == OPTION_CARDS) "" else AutofillMatcher.normalizeSite(website),
+                            websites = if (isLoginLike) AutofillMatcher.normalizeSites(websites.toList()) else emptyList(),
+                            hideFromAutofill = isLoginLike && hideFromAutofill,
                             notes = notes,
                             category = baseCategory,
                             customLabel = tag,
                             isFavorite = isFavorite,
-                            cardHolder = if (option == OPTION_CARDS) cardHolder.trim() else "",
-                            cardNumber = if (option == OPTION_CARDS) cardNumber.trim() else "",
-                            cardExpiry = if (option == OPTION_CARDS) cardExpiry.trim() else "",
-                            cardCvv = if (option == OPTION_CARDS) cardCvv.trim() else "",
-                            totpSecret = if (option == OPTION_CARDS) "" else {
+                            cardHolder = if (isCard) cardHolder.trim() else "",
+                            cardNumber = if (isCard) cardNumber.trim() else "",
+                            cardExpiry = if (isCard) cardExpiry.trim() else "",
+                            cardCvv = if (isCard) cardCvv.trim() else "",
+                            totpSecret = if (isLoginLike) {
                                 if (totpSecret.isNotBlank() && Totp.isValid(totpSecret)) {
                                     Totp.normalizeForStorage(totpSecret)
                                 } else {
                                     ""
                                 }
+                            } else {
+                                ""
                             },
+                            customFields = customFields
+                                .map { it.copy(label = it.label.trim()) }
+                                .filter { it.label.isNotEmpty() },
+                            passwordHistory = if (isLoginLike) {
+                                PasswordHistory.capped(passwordHistory.toList())
+                            } else {
+                                emptyList()
+                            },
+                            fullName = if (isIdentity) fullName.trim() else "",
+                            email = if (isIdentity) email.trim() else "",
+                            phone = if (isIdentity) phone.trim() else "",
+                            company = if (isIdentity) company.trim() else "",
+                            addressLine1 = if (isIdentity) addressLine1.trim() else "",
+                            addressLine2 = if (isIdentity) addressLine2.trim() else "",
+                            city = if (isIdentity) city.trim() else "",
+                            state = if (isIdentity) state.trim() else "",
+                            postalCode = if (isIdentity) postalCode.trim() else "",
+                            country = if (isIdentity) country.trim() else "",
                             schemaVersion = VaultSchema.CURRENT
                         )
                         hideThen { onSave(entry) }
@@ -569,17 +950,6 @@ fun EntryDialog(
         }
     }
 
-    if (showAutofillDialog) {
-        AutofillSetupDialog(
-            initialWebsite = website,
-            onDismiss = { showAutofillDialog = false },
-            onDone = { normalized ->
-                website = normalized
-                showAutofillDialog = false
-            }
-        )
-    }
-
     if (showTotpDialog) {
         TotpSetupDialog(
             initialSecret = totpSecret,
@@ -590,99 +960,6 @@ fun EntryDialog(
             }
         )
     }
-}
-
-/**
- * Nested dialog behind the sheet's overflow menu. Keeps the website/app binding off
- * the main form; commits the canonical host or package id so the menu summary and
- * autofill matcher agree.
- */
-@Composable
-private fun AutofillSetupDialog(
-    initialWebsite: String,
-    onDismiss: () -> Unit,
-    onDone: (String) -> Unit
-) {
-    var value by rememberSaveable { mutableStateOf(initialWebsite) }
-    val normalized = remember(value) { AutofillMatcher.normalizeSite(value) }
-    val invalid = value.isNotBlank() && normalized.isEmpty()
-    val keyboard = LocalSoftwareKeyboardController.current
-    val dialogFill = rememberGlassCardFill()
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.cyzerGlass(GlassDialogShape, dialogFill),
-        shape = GlassDialogShape,
-        containerColor = Color.Transparent,
-        tonalElevation = 0.dp,
-        title = { Text(stringResource(R.string.autofill_label)) },
-        text = {
-            Column {
-                GlassWindowBackdrop()
-                Text(
-                    text = stringResource(R.string.autofill_dialog_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it.take(MAX_WEBSITE_LENGTH) },
-                    label = { Text(stringResource(R.string.website_or_app)) },
-                    supportingText = {
-                        Text(
-                            stringResource(
-                                if (invalid) R.string.autofill_invalid
-                                else R.string.website_or_app_hint
-                            )
-                        )
-                    },
-                    isError = invalid,
-                    singleLine = true,
-                    textStyle = LocalTextStyle.current.merge(MonoCredentialStyle),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(onDone = {
-                        keyboard?.hide()
-                        if (!invalid) onDone(normalized)
-                    }),
-                    trailingIcon = {
-                        if (value.isNotEmpty()) {
-                            IconButton(onClick = { value = "" }) {
-                                Icon(
-                                    Icons.Default.Clear,
-                                    contentDescription = stringResource(R.string.clear_action)
-                                )
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onDone(normalized) },
-                enabled = !invalid
-            ) {
-                Text(stringResource(R.string.done_action))
-            }
-        },
-        dismissButton = {
-            Row {
-                if (initialWebsite.isNotBlank()) {
-                    TextButton(onClick = { onDone("") }) {
-                        Text(stringResource(R.string.clear_action))
-                    }
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
-        }
-    )
 }
 
 /**
