@@ -287,4 +287,12 @@
     <string name="restore_checking">Verificando backup&#8230;</string>
     <string name="restore_legacy_warning">Backup antigo: pode ser lido, mas foi armazenado em um formato mais fraco.</string>
     <string name="backup_now">Fazer backup agora</string>
+
+    <!-- Password generation hand-off to Cyzer Gen -->
+    <string name="generate_password">Gerar senha</string>
+    <string name="gen_missing_title">Cyzer Gen não está instalado</string>
+    <string name="gen_missing_body">O Cyzer Pass usa o Cyzer Gen para criar senhas fortes. Instale o aplicativo oficial Cyzer Gen ou gere uma senha forte aqui.</string>
+    <string name="generate_here">Gerar aqui</string>
+    <string name="gen_failed">O Cyzer Gen não conseguiu devolver uma senha. Tente novamente.</string>
+    <string name="gen_update_required">Atualize o Cyzer Gen para gerar senhas pelo Cyzer Pass.</string>
 </resources>

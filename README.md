@@ -28,9 +28,9 @@ Current version: **1.1.0** (versionCode 5) · Android 7.0+ (`minSdk 24`) · `tar
   migrated on the next successful unlock without re-encrypting the payload.
 * **Key lifetime:** The derived AES key lives only in process memory while the
   vault is unlocked. It is cleared when the app goes to the background, after
-  15 minutes without user input, or when the user locks. External document
-  pickers (backup/restore) get a bounded 5-minute grace period so the vault
-  does not lock mid-flow. The master password is never written to disk; it
+  the configured idle timeout (15 minutes by default), or when the user locks.
+  External document pickers (backup/restore) and the Cyzer Gen hand-off get a
+  bounded 5-minute grace period so the vault does not lock mid-flow. The master password is never written to disk; it
   exists in Compose text state while being typed and in a wiped `CharArray`
   during derivation.
 * **Key storage at rest:** Salt, iteration count, KDF version, the unlock
@@ -57,6 +57,15 @@ Current version: **1.1.0** (versionCode 5) · Android 7.0+ (`minSdk 24`) · `tar
   without checking what it holds; it only skips the clear when it can read the
   clipboard and finds something else. Release builds are minified and
   resource-shrunk with R8.
+* **Password generation hand-off:** the Generate action in the login editor
+  asks Cyzer Gen (`com.cyzer.cyzergen`, verified by package name and the Cyzer
+  suite signing certificate) for a password through the versioned
+  `com.cyzer.cyzergen.action.GENERATE_PASSWORD` contract. The generated secret
+  comes back only as an activity result — never through the clipboard or logs.
+  Cyzer Gen is expected to enforce its own PIN/fingerprint lock first. When the
+  official Cyzer Gen is not installed, a dialog explains that and offers a
+  fixed-policy 20-character fallback generated locally with `SecureRandom`
+  (at least one lowercase, uppercase, digit and symbol; no ambiguous `i l 1 L o 0 O`).
 * **Backup exclusion:** Android auto-backup is disabled (`allowBackup=false`).
   The data-extraction rules also exclude the vault and secure preferences from
   device-to-device transfer. The only backups are explicit, user-created
@@ -69,14 +78,17 @@ Current version: **1.1.0** (versionCode 5) · Android 7.0+ (`minSdk 24`) · `tar
 
 ## Backups
 
-Manual backups are created from Settings. A v2 backup is a self-contained
-archive containing the KDF salt, iteration count, scheme version, non-secret
-verifier, and the encrypted vault payload, followed by a SHA-256 integrity
-trailer. Restoring requires the master password used when the backup was
-created. The archive is not signed or keyed; the trailer detects
-truncation/corruption, and the payload itself is GCM-authenticated.
+Manual backups are created from Settings. A v3 backup is a self-contained
+archive containing the KDF salt, iteration count, scheme version, creation
+timestamp, non-secret verifier, and the encrypted vault payload, followed by a
+SHA-256 integrity trailer. Restoring requires the master password used when
+the backup was created and shows a preview (entry count, categories, backup
+timestamp) before the user chooses to merge new entries or replace the vault.
+The archive is not signed or keyed; the trailer detects truncation/corruption,
+and the payload itself is GCM-authenticated.
 
-* Older v1 backups remain readable and are migrated on unlock.
+* Older v2 backups (no timestamp) and v1 backups remain readable; v1 archives
+  embed the key and are migrated on unlock.
 * Legacy v1 vaults refuse to create a backup until they have been migrated by
   a successful password unlock, because the v1 header would contain the raw
   AES key.
@@ -110,11 +122,16 @@ password. The dialog states this explicitly.
 * An empty-state that distinguishes an empty vault (add your first entry) from
   a filter/search with no matches (one-tap *Clear filters*).
 * A lightweight offline password-strength hint plus an 8-character minimum on
-  new master passwords. Cyzer Pass does not generate passwords; generation
-  belongs to Cyzer Gen.
+  new master passwords.
+* **Generate password** from the login editor: hands off to Cyzer Gen when the
+  official app is installed (returning the generated password directly to the
+  field), or explains that Cyzer Gen is missing and offers a small built-in
+  fallback generator.
 * Change the master password and toggle biometric unlock from Settings.
 * English and Brazilian Portuguese interface, switchable at runtime.
-* App lock on backgrounding and after 15 minutes of inactivity.
+* App lock on backgrounding, with a configurable idle timeout (15 seconds to
+  15 minutes, or never), an optional lock-on-screen-off toggle and a visible
+  **Lock now** action.
 * Cyzer identity v3.0 typography: Inter for the interface and JetBrains Mono for
   the wordmark and credential fields, both bundled (SIL OFL 1.1; licenses in
   `assets/fonts/`).
@@ -128,7 +145,9 @@ app/src/main/java/com/cyzer/cyzerpass/
   LockScreen.kt            Master-password and biometric unlock
   PasswordApp.kt           Main list, filters, dialogs, empty states
   EntryCard.kt             Entry rows and copy/overflow actions
-  EntryDialog.kt           Add/edit sheet
+  EntryDialog.kt           Add/edit sheet, including the Generate password action
+  PasswordGeneratorClient.kt  Cyzer Gen hand-off contract and signature check
+  FallbackPasswordGenerator.kt  Small built-in fallback when Cyzer Gen is absent
   SettingsBottomSheet.kt   Backup/restore, password change, biometrics, language
   CryptoManager.kt         PBKDF2 key derivation, AES-GCM
   PasswordRepository.kt    Encrypted vault load/save
@@ -169,13 +188,16 @@ unsigned APK. See [`RELEASE.md`](RELEASE.md) for the maintainer procedure.
 ./gradlew test
 ```
 
-The 47 host-side tests cover the crypto layer (key/verifier separation, PBKDF2
+The 105 host-side tests cover the crypto layer (key/verifier separation, PBKDF2
 legacy compatibility, AES-GCM round-trip and tamper detection), vault schema
 migration (legacy categories to tags, whitespace normalization, tag limits,
-missing-field defaults, website inference, password-strength thresholds), the
-autofill matcher (look-alike domains, titles ignored, package ids), the lockout
-policy (backoff, restart persistence, clock changes), vault recovery from the
-previous copy, and the clipboard clear decision.
+missing-field defaults, usage timestamps, website inference, password-strength
+thresholds), the autofill matcher (look-alike domains, titles ignored, package
+ids), TOTP parsing, password history, vector generation, search/sort and merge
+logic, backup format v1/v2/v3 parsing, decryption and tamper detection, CSV
+round-trips, the lockout policy (backoff, restart persistence, clock changes),
+vault recovery from the previous copy, the clipboard clear decision, and the
+Cyzer Gen contract and built-in fallback generator.
 
 ## Icons
 

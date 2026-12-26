@@ -4,6 +4,32 @@ All notable changes to Cyzer Pass are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Cyzer Gen integration (Phase 4):** the login editor has a Generate password action that asks
+  the installed Cyzer Gen for a password through the versioned
+  `com.cyzer.cyzergen.action.GENERATE_PASSWORD` contract. Cyzer Pass verifies Cyzer Gen's package
+  and suite signing certificate, and accepts the password only from the activity result (never
+  through the clipboard or logs). If the official Cyzer Gen is not installed, a dialog says so and
+  offers a fixed-policy 20-character `SecureRandom` fallback generated inside Cyzer Pass.
+- **Auto-lock controls and Lock now (Phase 3):** configurable idle timeout (15 s, 30 s, 1 m, 5 m,
+  15 m default, or never), a lock-on-screen-off toggle (default on) and a top-bar Lock now button.
+- **Search, sort and last-used metadata (Phase 3):** notes and identity fields are searchable;
+  Manual, A–Z, Recently used and Recently edited sort modes are remembered across launches; entries
+  gain `lastUsedAt`/`updatedAt` (vault schema 6) updated by copies, TOTP copies and autofill. CSV
+  export still omits this metadata.
+- **Backup health and auto-backup (Phase 3):** last-backup status, an optional 7-day reminder
+  banner, and an optional daily encrypted auto-backup to a user-picked SAF folder scheduled with
+  the platform `JobScheduler` (charging and battery-not-low constraints, no new permissions).
+- **Restore preview (Phase 3):** restore parses and decrypts the backup first, then previews the
+  entry count, categories, backup timestamp and merge count before the user chooses Merge new
+  entries or Replace vault. Backup format v3 adds a creation timestamp; v1 and v2 stay readable.
+- Long-pressing an entry card toggles manual reorder mode, which is now the only way to enter it.
+- Unit tests for search/sort/merge, schema 6, backup v1/v2/v3, the Cyzer Gen contract and the
+  built-in fallback generator (105 host-side tests in total).
+
 ## [1.1.0] - 2026-12-23
 
 ### Added

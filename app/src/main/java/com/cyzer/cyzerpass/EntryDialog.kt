@@ -1,5 +1,9 @@
 package com.cyzer.cyzerpass
 
+import android.app.Activity
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -13,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -35,6 +40,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -104,6 +110,7 @@ fun EntryDialog(
     var cardCvv by rememberSaveable { mutableStateOf(initialEntry?.cardCvv ?: "") }
     var totpSecret by rememberSaveable { mutableStateOf(initialEntry?.totpSecret ?: "") }
     var showTotpDialog by rememberSaveable { mutableStateOf(false) }
+    var showGenMissing by rememberSaveable { mutableStateOf(false) }
 
     var categoryMenuExpanded by remember { mutableStateOf(false) }
     var tagMenuExpanded by remember { mutableStateOf(false) }
@@ -111,6 +118,52 @@ fun EntryDialog(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+
+    // Password requests go to Cyzer Gen (verified package + signing certificate) and come back
+    // through the activity result. The vault stays unlocked for the bounded grace period while
+    // the editor is behind Gen, just like with the document pickers.
+    val generateLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        AppLockManager.resumeLocking()
+        val data = result.data
+        when {
+            result.resultCode == Activity.RESULT_OK -> {
+                val generated = PasswordGeneratorClient.extractPassword(result.resultCode, data)
+                if (generated != null) {
+                    password = generated
+                    passwordVisible = true
+                } else {
+                    Toast.makeText(context, R.string.gen_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+            PasswordGeneratorClient.errorFor(data) == PasswordGeneratorClient.ERROR_UNSUPPORTED_VERSION ->
+                Toast.makeText(context, R.string.gen_update_required, Toast.LENGTH_SHORT).show()
+            PasswordGeneratorClient.errorFor(data) != null ->
+                Toast.makeText(context, R.string.gen_failed, Toast.LENGTH_SHORT).show()
+            // Plain cancellation (back or close) leaves the field untouched.
+        }
+    }
+
+    fun requestGeneratedPassword() {
+        if (!PasswordGeneratorClient.isAvailable(context)) {
+            showGenMissing = true
+            return
+        }
+        AppLockManager.pauseLocking()
+        runCatching { generateLauncher.launch(PasswordGeneratorClient.requestIntent()) }
+            .onFailure {
+                AppLockManager.resumeLocking()
+                showGenMissing = true
+            }
+    }
+
+    fun applyFallbackPassword() {
+        password = FallbackPasswordGenerator.generate()
+        passwordVisible = true
+        showGenMissing = false
+    }
 
     val titleFocus = remember { FocusRequester() }
     val fullNameFocus = remember { FocusRequester() }
@@ -178,7 +231,7 @@ fun EntryDialog(
     val sheetFill = rememberGlassSheetFill()
     // The sheet is its own window; blur its content while a nested overflow menu or
     // setup dialog is open so those glass surfaces have a real backdrop to show.
-    val blurSheetContent = rememberGlassEnabled() && showTotpDialog
+    val blurSheetContent = rememberGlassEnabled() && (showTotpDialog || showGenMissing)
 
     ModalBottomSheet(
         onDismissRequest = { hideThen() },
@@ -574,11 +627,20 @@ fun EntryDialog(
                     ),
                     keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
                     trailingIcon = {
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Icon(
-                                imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = if (passwordVisible) stringResource(R.string.hide_password) else stringResource(R.string.show_password)
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { requestGeneratedPassword() }) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = stringResource(R.string.generate_password),
+                                    tint = CyzerColors.Accent
+                                )
+                            }
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                    contentDescription = if (passwordVisible) stringResource(R.string.hide_password) else stringResource(R.string.show_password)
+                                )
+                            }
                         }
                     },
                     modifier = Modifier
@@ -921,6 +983,38 @@ fun EntryDialog(
                 }
             }
         }
+    }
+
+    if (showGenMissing) {
+        val dialogFill = rememberGlassCardFill()
+        AlertDialog(
+            onDismissRequest = { showGenMissing = false },
+            modifier = Modifier.cyzerGlass(GlassDialogShape, dialogFill),
+            shape = GlassDialogShape,
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
+            title = { Text(stringResource(R.string.gen_missing_title)) },
+            text = {
+                Column {
+                    GlassWindowBackdrop()
+                    Text(
+                        text = stringResource(R.string.gen_missing_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { applyFallbackPassword() }) {
+                    Text(stringResource(R.string.generate_here))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGenMissing = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 
     if (showTotpDialog) {

@@ -287,4 +287,12 @@
     <string name="restore_checking">Checking backup&#8230;</string>
     <string name="restore_legacy_warning">Legacy backup: it is readable, but was stored with an older, weaker format.</string>
     <string name="backup_now">Back up now</string>
+
+    <!-- Password generation hand-off to Cyzer Gen -->
+    <string name="generate_password">Generate password</string>
+    <string name="gen_missing_title">Cyzer Gen isn\'t installed</string>
+    <string name="gen_missing_body">Cyzer Pass uses Cyzer Gen to create strong passwords. Install the official Cyzer Gen app, or generate a strong password here.</string>
+    <string name="generate_here">Generate here</string>
+    <string name="gen_failed">Cyzer Gen couldn\'t return a password. Try again.</string>
+    <string name="gen_update_required">Update Cyzer Gen to generate passwords from Cyzer Pass.</string>
 </resources>
