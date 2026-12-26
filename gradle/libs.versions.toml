@@ -19,6 +19,7 @@ reorderable = "3.1.0"
 biometric = "1.1.0"
 zxing = "3.5.4"
 profileinstaller = "1.4.1"
+haze = "1.6.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -46,6 +47,7 @@ reorderable = { group = "sh.calvin.reorderable", name = "reorderable", version.r
 androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
+haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +27,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.crypto.spec.SecretKeySpec
@@ -77,23 +83,50 @@ fun LockScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .cyzerAmbientBackground()
-            .verticalScroll(rememberScrollState())
-            .imePadding()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-      Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .cyzerGlass(RoundedCornerShape(26.dp), CyzerColors.GlassCardFill)
-            .padding(horizontal = 22.dp, vertical = 26.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-      ) {
+    val glassEnabled = rememberGlassEnabled()
+    val lockHazeState = rememberHazeState()
+    val cardShape = RoundedCornerShape(26.dp)
+    val cardModifier = if (glassEnabled) {
+        Modifier
+            .clip(cardShape)
+            .hazeEffect(
+                state = lockHazeState,
+                style = HazeStyle(
+                    backgroundColor = CyzerColors.GlassSheetFillBlurred,
+                    blurRadius = 32.dp,
+                    tint = HazeTint(CyzerColors.Background.copy(alpha = 0.35f))
+                )
+            )
+            .cyzerGlass(cardShape, Color.Transparent)
+    } else {
+        Modifier.cyzerGlass(cardShape, CyzerColors.GlassCardFill)
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Backdrop captured by Haze: obsidian canvas + soft signal blooms behind the card.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (glassEnabled) Modifier.hazeSource(lockHazeState) else Modifier)
+                .cyzerLockAmbientBackground()
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+          Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(cardModifier)
+                .padding(horizontal = 22.dp, vertical = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+          ) {
         Row {
             Text(
                 text = "Cyzer",
@@ -323,5 +356,6 @@ fun LockScreen(
             }
         }
       }
+        }
     }
 }

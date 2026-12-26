@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -42,6 +44,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
@@ -120,10 +127,26 @@ fun PasswordApp(viewModel: MainViewModel) {
         }
     }
 
+    val glassEnabled = rememberGlassEnabled()
+    val listHazeState = rememberHazeState()
+
     Scaffold(
-        containerColor = CyzerColors.Background,
+        containerColor = if (glassEnabled) Color.Transparent else CyzerColors.Background,
         topBar = {
-            Column {
+            Column(
+                modifier = if (glassEnabled) {
+                    Modifier.hazeEffect(
+                        state = listHazeState,
+                        style = HazeStyle(
+                            backgroundColor = CyzerColors.GlassBarFill,
+                            blurRadius = 24.dp,
+                            tint = HazeTint(CyzerColors.Background.copy(alpha = 0.45f))
+                        )
+                    )
+                } else {
+                    Modifier
+                }
+            ) {
                 TopAppBar(
                     title = {
                         AnimatedContent(
@@ -183,7 +206,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = CyzerColors.Background,
+                        containerColor = if (glassEnabled) Color.Transparent else CyzerColors.Background,
                         titleContentColor = CyzerColors.TextPrimary
                     ),
                     actions = {
@@ -234,7 +257,30 @@ fun PasswordApp(viewModel: MainViewModel) {
             SnackbarHost(
                 snackbarHostState,
                 modifier = Modifier.navigationBarsPadding()
-            )
+            ) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    modifier = if (glassEnabled) {
+                        Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .hazeEffect(
+                                state = listHazeState,
+                                style = HazeStyle(
+                                    backgroundColor = CyzerColors.GlassCardFill,
+                                    blurRadius = 22.dp,
+                                    tint = HazeTint(CyzerColors.Background.copy(alpha = 0.4f))
+                                )
+                            )
+                            .border(1.dp, CyzerColors.GlassLayerBorder, RoundedCornerShape(14.dp))
+                    } else {
+                        Modifier
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    containerColor = if (glassEnabled) Color.Transparent else CyzerColors.SurfaceHighlight,
+                    contentColor = CyzerColors.TextPrimary,
+                    actionColor = CyzerColors.Accent
+                )
+            }
         },
         floatingActionButton = {
             FloatingActionButton(
@@ -247,6 +293,11 @@ fun PasswordApp(viewModel: MainViewModel) {
             }
         }
     ) { padding: PaddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (glassEnabled) Modifier.hazeSource(listHazeState) else Modifier)
+        ) {
         AnimatedContent(
             targetState = entries.isEmpty(),
             transitionSpec = {
@@ -269,15 +320,16 @@ fun PasswordApp(viewModel: MainViewModel) {
             } else {
                 LazyColumn(
                     state = lazyListState,
+                    // Entries scroll under the frosted top bar; the top inset keeps the
+                    // first card clear of it at rest.
                     contentPadding = PaddingValues(
                         start = 16.dp,
-                        top = 8.dp,
+                        top = padding.calculateTopPadding() + 8.dp,
                         end = 16.dp,
-                        bottom = 88.dp
+                        bottom = padding.calculateBottomPadding() + 88.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
-                        .padding(padding)
                 ) {
                     itemsIndexed(entries, key = { _, item -> item.id }) { _, entry ->
                         // Skip placement animation while dragging so it doesn't
@@ -338,6 +390,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                     }
                 }
             }
+        }
         }
     }
 

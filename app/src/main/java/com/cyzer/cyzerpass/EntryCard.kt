@@ -1,5 +1,6 @@
 package com.cyzer.cyzerpass
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -52,7 +53,8 @@ fun EntryCard(
         colors = CardDefaults.cardColors(
             containerColor = SurfaceTone
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, CyzerColors.Outline)
     ) {
         Row(
             modifier = Modifier

@@ -129,6 +129,54 @@ fun Modifier.cyzerAmbientBackground(): Modifier =
         }
     }
 
+/**
+ * Lock-screen backdrop: the obsidian canvas with two soft signal blooms placed behind
+ * the unlock card. Static gradients only; the blooms exist so the Haze blur on the
+ * card has a visible, Apple-like frosted edge to diffuse.
+ */
+fun Modifier.cyzerLockAmbientBackground(): Modifier =
+    drawWithCache {
+        val topGlow =
+            Brush.radialGradient(
+                colors = listOf(CyzerColors.AmbientGlow, Color.Transparent),
+                center = Offset(size.width * 0.12f, size.height * 0.02f),
+                radius = size.width * 1.05f,
+            )
+        val bottomGlow =
+            Brush.radialGradient(
+                colors = listOf(CyzerColors.AmbientGlowSoft, Color.Transparent),
+                center = Offset(size.width * 0.92f, size.height * 0.98f),
+                radius = size.width * 0.8f,
+            )
+        val leftBloom =
+            Brush.radialGradient(
+                colorStops = arrayOf(
+                    0f to CyzerColors.LockBloomPrimary,
+                    0.45f to CyzerColors.LockBloomPrimarySoft,
+                    1f to Color.Transparent,
+                ),
+                center = Offset(size.width * 0.16f, size.height * 0.32f),
+                radius = size.width * 0.62f,
+            )
+        val rightBloom =
+            Brush.radialGradient(
+                colorStops = arrayOf(
+                    0f to CyzerColors.LockBloomSecondary,
+                    0.5f to CyzerColors.LockBloomSecondarySoft,
+                    1f to Color.Transparent,
+                ),
+                center = Offset(size.width * 0.88f, size.height * 0.70f),
+                radius = size.width * 0.58f,
+            )
+        onDrawBehind {
+            drawRect(CyzerColors.Background)
+            drawRect(topGlow)
+            drawRect(bottomGlow)
+            drawRect(leftBloom)
+            drawRect(rightBloom)
+        }
+    }
+
 /** Blur radius applied to the backdrop behind glass surfaces; mirrors the brand range. */
 val GlassWindowBlurRadius = 28.dp
 

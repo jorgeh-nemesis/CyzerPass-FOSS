@@ -34,12 +34,17 @@ fun HealthSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val report = remember(entries) { HealthAudit.analyze(entries) }
 
+    val sheetFill = rememberGlassSheetFill()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = CyzerSheetShape,
-        containerColor = CyzerColors.Background
+        containerColor = sheetFill,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(color = CyzerColors.GlassHighlight)
+        }
     ) {
+        GlassWindowBackdrop()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

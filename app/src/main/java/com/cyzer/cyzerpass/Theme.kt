@@ -74,6 +74,12 @@ object CyzerColors {
     val GlassLayerBorder = Color(0x1FFFFFFF)
     val AmbientGlow = Color(0x1700CF6A)
     val AmbientGlowSoft = Color(0x0F00CF6A)
+    // Lock-screen blooms: slightly denser than the ambient glows so the Haze blur on
+    // the unlock card has a visible frosted edge to diffuse.
+    val LockBloomPrimary = Color(0x3800CF6A)
+    val LockBloomPrimarySoft = Color(0x1A00CF6A)
+    val LockBloomSecondary = Color(0x2E06B051)
+    val LockBloomSecondarySoft = Color(0x1406B051)
 }
 
 // Standard surface tone used across cards, dialogs, and settings rows for

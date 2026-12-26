@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -176,6 +177,7 @@ fun SettingsBottomSheet(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val glassEnabled = rememberGlassEnabled()
     var showChangePasswordDialog by rememberSaveable { mutableStateOf(false) }
     var pendingBackup by rememberSaveable { mutableStateOf(false) }
     var pendingRestore by rememberSaveable { mutableStateOf(false) }
@@ -595,6 +597,17 @@ fun SettingsBottomSheet(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // The change-password dialog is its own window, so the activity-root blur
+            // cannot reach this sheet. Blur the sheet's own content while that glass
+            // dialog is open so the card has a real frosted backdrop instead of
+            // showing the settings list through it.
+            .then(
+                if (glassEnabled && showChangePasswordDialog) {
+                    Modifier.blur(GlassWindowBlurRadius, GlassWindowBlurRadius)
+                } else {
+                    Modifier
+                }
+            )
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(16.dp)
