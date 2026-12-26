@@ -73,9 +73,8 @@ fun SettingsItem(
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         shape = RoundedCornerShape(14.dp),
-        color = SurfaceTone,
-        tonalElevation = 1.dp,
-        border = BorderStroke(1.dp, Color(0xFF2A2A2A))
+        color = CyzerColors.GlassLayerFill,
+        border = BorderStroke(1.dp, CyzerColors.GlassLayerBorder)
     ) {
         Row(
             modifier = Modifier
@@ -87,8 +86,8 @@ fun SettingsItem(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF121212))
-                    .border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(10.dp)),
+                    .background(Color(0x1A000000))
+                    .border(1.dp, CyzerColors.GlassLayerBorder, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -141,10 +140,10 @@ fun <T> ChipSelector(
                 onClick = { onOptionSelected(value) },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(10.dp),
-                color = if (isSelected) CyzerColors.AccentSoft else Color(0xFF1A1A1A),
+                color = if (isSelected) CyzerColors.AccentSoft else CyzerColors.GlassLayerFill,
                 border = BorderStroke(
                     1.dp,
-                    if (isSelected) CyzerColors.AccentBorder else Color(0xFF282828)
+                    if (isSelected) CyzerColors.AccentBorder else CyzerColors.GlassLayerBorder
                 )
             ) {
                 Box(

@@ -61,14 +61,17 @@ object CyzerColors {
     val Danger = Color(0xFFFF6B6B)
 
     // Dark glass tokens, mirroring the Cyzer site's --cz-glass variables.
-    val GlassCardFill = Color(0xE00E110F)
-    val GlassBarFill = Color(0xD90F1210)
-    val GlassSheetFill = Color(0xF20D100E)
+    val GlassCardFill = Color(0xD00E110F)
+    val GlassBarFill = Color(0xC80F1210)
+    val GlassSheetFill = Color(0xD80D100E)
     // More translucent fills used when real backdrop blur is live (API 31+), kept a
     // touch darker so the glass reads as sober and premium over the blurred content.
-    val GlassCardFillBlurred = Color(0xC40A0D0B)
-    val GlassSheetFillBlurred = Color(0xD4080B09)
-    val GlassHighlight = Color(0x26FFFFFF)
+    val GlassCardFillBlurred = Color(0x990A0D0B)
+    val GlassSheetFillBlurred = Color(0xA8080B09)
+    val GlassHighlight = Color(0x33FFFFFF)
+    // Secondary translucent layers for controls nested inside a glass surface.
+    val GlassLayerFill = Color(0x12FFFFFF)
+    val GlassLayerBorder = Color(0x1FFFFFFF)
     val AmbientGlow = Color(0x1700CF6A)
     val AmbientGlowSoft = Color(0x0F00CF6A)
 }

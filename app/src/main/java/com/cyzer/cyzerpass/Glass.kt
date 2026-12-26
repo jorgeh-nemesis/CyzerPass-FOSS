@@ -1,6 +1,5 @@
 package com.cyzer.cyzerpass
 
-import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
@@ -19,22 +18,16 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
-import java.util.Random
 
 /**
  * True only where the full glass treatment can be rendered properly: Android 12+ has
- * RenderEffect blur, so sheets/dialogs get a real blurred backdrop plus grain and the
+ * RenderEffect blur, so sheets/dialogs get a real blurred backdrop and the
  * translucent sheen. Older devices get the original flat solid surfaces instead of a
  * half-glass imitation.
  */
@@ -64,34 +57,8 @@ class GlassBackdropController {
 val LocalGlassBackdropController = staticCompositionLocalOf { GlassBackdropController() }
 
 /**
- * Small deterministic noise tile used for the grain layer. Built once on first use so
- * it costs nothing at runtime and needs no external texture or shader.
- */
-private const val NoiseTileSize = 160
-private val NoiseTile: ImageBitmap by lazy {
-    val random = Random(0x43595A45L)
-    val pixels = IntArray(NoiseTileSize * NoiseTileSize)
-    for (i in pixels.indices) {
-        val v = random.nextInt(256)
-        val alpha = 6 + (v % 16)
-        pixels[i] = if (v and 1 == 0) {
-            (alpha shl 24) or 0x00FFFFFF
-        } else {
-            alpha shl 24
-        }
-    }
-    val bitmap = Bitmap.createBitmap(
-        NoiseTileSize,
-        NoiseTileSize,
-        Bitmap.Config.ARGB_8888
-    )
-    bitmap.setPixels(pixels, 0, NoiseTileSize, 0, 0, NoiseTileSize, NoiseTileSize)
-    bitmap.asImageBitmap()
-}
-
-/**
  * Cyzer glass, distilled from cyzer-brand.css: a translucent dark fill, a 155-degree
- * white-to-black sheen, a fine grain and a hairline border with a faint top highlight.
+ * white-to-black sheen and a hairline border with a faint top highlight.
  * Drawn in a single cached pass with no animated shaders. On Android 12+ the host
  * sheet/dialog draws over the blurred activity content (see [GlassWindowBackdrop]);
  * on older devices this falls back to the original flat solid surface.
@@ -112,24 +79,20 @@ fun Modifier.cyzerGlass(
             val border = borderWidth.dp.toPx()
             val sheen =
                 Brush.linearGradient(
-                    colors = listOf(Color(0x11FFFFFF), Color(0x05FFFFFF), Color(0x26000000)),
+                    colors = listOf(Color(0x16FFFFFF), Color(0x04FFFFFF), Color(0x2E000000)),
                     start = Offset.Zero,
                     end = Offset(size.width, size.height),
                 )
             val line =
                 Brush.linearGradient(
-                    colors = listOf(Color(0x42FFFFFF), Color(0x14FFFFFF), Color(0x0AFFFFFF)),
+                    colors = listOf(Color(0x66FFFFFF), Color(0x1FFFFFFF), Color(0x12FFFFFF)),
                     start = Offset.Zero,
                     end = Offset(size.width, size.height),
                 )
-            val grain = ShaderBrush(
-                ImageShader(NoiseTile, TileMode.Repeated, TileMode.Repeated)
-            )
             val borderPath = Path().apply { addOutline(outline) }
             onDrawBehind {
                 drawOutline(outline, base)
                 drawOutline(outline, sheen)
-                drawRect(grain)
                 drawPath(borderPath, line, style = Stroke(width = border))
                 drawLine(
                     color = CyzerColors.GlassHighlight,
