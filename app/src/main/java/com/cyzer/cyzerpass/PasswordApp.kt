@@ -62,6 +62,7 @@ fun PasswordApp(viewModel: MainViewModel) {
     val customTags by viewModel.customTags.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val categoryFilter by viewModel.categoryFilter.collectAsStateWithLifecycle()
+    val sortMode by viewModel.sortMode.collectAsStateWithLifecycle()
     val vaultError by viewModel.vaultError.collectAsStateWithLifecycle()
 
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
@@ -70,8 +71,11 @@ fun PasswordApp(viewModel: MainViewModel) {
     var isSearching by rememberSaveable { mutableStateOf(false) }
     var showHealth by rememberSaveable { mutableStateOf(false) }
     var managingTag by remember { mutableStateOf<CustomTag?>(null) }
+    var topMenuExpanded by remember { mutableStateOf(false) }
+    var backupRefresh by remember { mutableStateOf(0) }
 
     val context = LocalContext.current
+    val backupOverdue = remember(backupRefresh, showSettings) { AppSettings.isBackupOverdue(context) }
     val searchFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val editingEntry = remember { mutableStateOf<PasswordEntry?>(null) }
@@ -222,21 +226,58 @@ fun PasswordApp(viewModel: MainViewModel) {
                                 tint = CyzerColors.TextPrimary
                             )
                         }
-                        IconButton(onClick = { showHealth = true }) {
+                        IconButton(onClick = { viewModel.lock() }) {
                             Icon(
-                                Icons.Default.Shield,
-                                contentDescription = stringResource(R.string.health_title),
+                                Icons.Default.Lock,
+                                contentDescription = stringResource(R.string.lock_now),
                                 tint = CyzerColors.TextPrimary
                             )
                         }
-                        IconButton(
-                            onClick = { isReorderMode = !isReorderMode }
-                        ) {
-                            Icon(
-                                Icons.Default.Reorder,
-                                contentDescription = stringResource(R.string.toggle_reorder_mode),
-                                tint = if (isReorderMode) CyzerColors.Accent else CyzerColors.TextPrimary
-                            )
+                        Box {
+                            IconButton(onClick = { topMenuExpanded = true }) {
+                                Icon(
+                                    Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.more_actions),
+                                    tint = CyzerColors.TextPrimary
+                                )
+                            }
+                            GlassDropdownMenu(
+                                expanded = topMenuExpanded,
+                                onDismissRequest = { topMenuExpanded = false }
+                            ) {
+                                SortMenuItems(
+                                    selected = sortMode,
+                                    onSelect = {
+                                        viewModel.setSortMode(it)
+                                        topMenuExpanded = false
+                                    }
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Shield, contentDescription = null)
+                                    },
+                                    text = { Text(stringResource(R.string.health_title)) },
+                                    onClick = {
+                                        topMenuExpanded = false
+                                        showHealth = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.Reorder,
+                                            contentDescription = null,
+                                            tint = if (isReorderMode) CyzerColors.Accent else LocalContentColor.current
+                                        )
+                                    },
+                                    text = { Text(stringResource(R.string.toggle_reorder_mode)) },
+                                    onClick = {
+                                        topMenuExpanded = false
+                                        isReorderMode = !isReorderMode
+                                    }
+                                )
+                            }
                         }
                         IconButton(onClick = { showSettings = true }) {
                             Icon(
@@ -253,6 +294,41 @@ fun PasswordApp(viewModel: MainViewModel) {
                     onSelected = { viewModel.setCategoryFilter(it) },
                     onManageTag = { managingTag = it }
                 )
+                if (backupOverdue) {
+                    val days = AppSettings.daysSinceLastBackup(context)
+                    val bannerText = if (days == null) {
+                        stringResource(R.string.backup_reminder_banner_never)
+                    } else {
+                        stringResource(R.string.backup_reminder_banner_days, days.toInt())
+                    }
+                    Surface(
+                        onClick = { showSettings = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = CyzerColors.AccentSoft,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, CyzerColors.AccentBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Backup,
+                                contentDescription = null,
+                                tint = CyzerColors.Accent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = bannerText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CyzerColors.TextPrimary
+                            )
+                        }
+                    }
+                }
             }
         },
         snackbarHost = {
@@ -343,12 +419,14 @@ fun PasswordApp(viewModel: MainViewModel) {
                                 entry = entry,
                                 onEdit = { editingEntry.value = entry },
                                 onDelete = { entryToDelete.value = entry },
+                                onUsed = { viewModel.markUsed(entry.id) },
                                 onCopy = {
                                     ClipboardGuard.copySensitive(
                                         context = context,
                                         label = "password",
                                         text = entry.password
                                     )
+                                    viewModel.markUsed(entry.id)
                                     Toast.makeText(context, passwordCopiedMsg, Toast.LENGTH_SHORT).show()
                                 },
                                 onCopyUsername = {
@@ -357,6 +435,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                         label = "username",
                                         text = entry.username
                                     )
+                                    viewModel.markUsed(entry.id)
                                     Toast.makeText(context, usernameCopiedMsg, Toast.LENGTH_SHORT).show()
                                 },
                                 onCopyCardNumber = {
@@ -365,6 +444,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                         label = "card number",
                                         text = entry.cardNumber
                                     )
+                                    viewModel.markUsed(entry.id)
                                     Toast.makeText(context, cardNumberCopiedMsg, Toast.LENGTH_SHORT).show()
                                 },
                                 onCopyCardExpiry = {
@@ -373,6 +453,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                         label = "card expiry",
                                         text = entry.cardExpiry
                                     )
+                                    viewModel.markUsed(entry.id)
                                     Toast.makeText(context, cardExpiryCopiedMsg, Toast.LENGTH_SHORT).show()
                                 },
                                 onCopyCardCvv = {
@@ -381,6 +462,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                         label = "card cvv",
                                         text = entry.cardCvv
                                     )
+                                    viewModel.markUsed(entry.id)
                                     Toast.makeText(context, cardCvvCopiedMsg, Toast.LENGTH_SHORT).show()
                                 },
                                 onCopyEmail = {
@@ -389,6 +471,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                         label = "email",
                                         text = entry.email
                                     )
+                                    viewModel.markUsed(entry.id)
                                     Toast.makeText(context, emailCopiedMsg, Toast.LENGTH_SHORT).show()
                                 },
                                 onCopyPhone = {
@@ -397,6 +480,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                         label = "phone",
                                         text = entry.phone
                                     )
+                                    viewModel.markUsed(entry.id)
                                     Toast.makeText(context, phoneCopiedMsg, Toast.LENGTH_SHORT).show()
                                 },
                                 onCopyCustomField = { field ->
@@ -405,6 +489,7 @@ fun PasswordApp(viewModel: MainViewModel) {
                                         label = field.label,
                                         text = field.value
                                     )
+                                    viewModel.markUsed(entry.id)
                                     Toast.makeText(
                                         context,
                                         context.getString(R.string.field_copied, field.label),
@@ -462,7 +547,10 @@ fun PasswordApp(viewModel: MainViewModel) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val sheetFill = rememberGlassSheetFill()
         ModalBottomSheet(
-            onDismissRequest = { showSettings = false },
+            onDismissRequest = {
+                showSettings = false
+                backupRefresh++
+            },
             sheetState = sheetState,
             shape = CyzerSheetShape,
             containerColor = sheetFill
@@ -472,12 +560,14 @@ fun PasswordApp(viewModel: MainViewModel) {
                 viewModel = viewModel,
                 onBackupComplete = { success: Boolean ->
                     showSettings = false
+                    backupRefresh++
                     scope.launch {
                         snackbarHostState.showSnackbar(if (success) backupSuccessMsg else backupFailedMsg)
                     }
                 },
                 onRestoreComplete = { success: Boolean ->
                     showSettings = false
+                    backupRefresh++
                     scope.launch {
                         snackbarHostState.showSnackbar(if (success) restoreSuccessMsg else restoreFailedMsg)
                     }
@@ -542,6 +632,47 @@ fun PasswordApp(viewModel: MainViewModel) {
                     Text(stringResource(R.string.cancel))
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun SortMenuItems(
+    selected: EntrySort,
+    onSelect: (EntrySort) -> Unit
+) {
+    val options = listOf(
+        EntrySort.MANUAL to stringResource(R.string.sort_manual),
+        EntrySort.NAME_AZ to stringResource(R.string.sort_name_az),
+        EntrySort.RECENTLY_USED to stringResource(R.string.sort_recently_used),
+        EntrySort.RECENTLY_EDITED to stringResource(R.string.sort_recently_edited)
+    )
+    Text(
+        text = stringResource(R.string.sort),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    )
+    options.forEach { (mode, label) ->
+        DropdownMenuItem(
+            leadingIcon = {
+                if (mode == selected) {
+                    Icon(
+                        Icons.Default.Check,
+                        contentDescription = null,
+                        tint = CyzerColors.Accent
+                    )
+                } else {
+                    Spacer(modifier = Modifier.size(24.dp))
+                }
+            },
+            text = {
+                Text(
+                    text = label,
+                    color = if (mode == selected) CyzerColors.Accent else LocalContentColor.current
+                )
+            },
+            onClick = { onSelect(mode) }
         )
     }
 }

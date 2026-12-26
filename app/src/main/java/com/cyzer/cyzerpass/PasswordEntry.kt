@@ -65,6 +65,11 @@ data class PasswordEntry(
     val state: String = "",
     val postalCode: String = "",
     val country: String = "",
+    // Last time a credential from this entry was copied, filled, or otherwise used.
+    // 0 means never used since this metadata was introduced (schema v6).
+    val lastUsedAt: Long = 0L,
+    // Last time the entry was edited by the user. 0 on entries created before v6.
+    val updatedAt: Long = 0L,
     val createdAt: Long = System.currentTimeMillis(),
     // Bumped by VaultSchema.migrate when an entry is rewritten to the current
     // on-disk shape. Missing in pre-2 vaults, so Gson yields 0 and we migrate.
@@ -187,7 +192,7 @@ sealed class CategoryFilter {
  * discarded or silently turned into Logins.
  */
 object VaultSchema {
-    const val CURRENT = 5
+    const val CURRENT = 6
 
     fun migrate(entries: List<PasswordEntry>): List<PasswordEntry> = entries.map { entry ->
         val normalizedCategory = when {

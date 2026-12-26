@@ -64,6 +64,8 @@ private class PasswordEntryDeserializer : JsonDeserializer<PasswordEntry> {
             state = o.string("state").orEmpty(),
             postalCode = o.string("postalCode").orEmpty(),
             country = o.string("country").orEmpty(),
+            lastUsedAt = o.long("lastUsedAt") ?: 0L,
+            updatedAt = o.long("updatedAt") ?: 0L,
             createdAt = o.string("createdAt")?.toLongOrNull() ?: now,
             schemaVersion = o.string("schemaVersion")?.toIntOrNull()
                 ?: o.get("schemaVersion")?.takeIf { !it.isJsonNull }?.asInt
@@ -73,6 +75,9 @@ private class PasswordEntryDeserializer : JsonDeserializer<PasswordEntry> {
 
     private fun JsonObject.string(name: String): String? =
         get(name)?.takeIf { !it.isJsonNull }?.asString
+
+    private fun JsonObject.long(name: String): Long? =
+        get(name)?.takeIf { it.isJsonPrimitive }?.let { runCatching { it.asLong }.getOrNull() }
 
     private fun JsonObject.stringList(name: String): List<String> {
         val array = get(name)?.takeIf { it.isJsonArray }?.asJsonArray ?: return emptyList()

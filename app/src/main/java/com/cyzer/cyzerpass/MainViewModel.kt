@@ -35,24 +35,24 @@ class MainViewModel : ViewModel() {
     private val _categoryFilter = MutableStateFlow<CategoryFilter>(CategoryFilter.All)
     val categoryFilter: StateFlow<CategoryFilter> = _categoryFilter
 
+    private val _sortMode = MutableStateFlow(AppSettings.getSortMode(MyApp.appContext))
+    val sortMode: StateFlow<EntrySort> = _sortMode
+
     val entries: StateFlow<List<PasswordEntry>> = combine(
-        _entries, _searchQuery, _categoryFilter
-    ) { entries, query, categoryFilter ->
-        entries.filter { entry ->
-            val matchesQuery = entry.title.contains(query, ignoreCase = true) ||
-                    entry.username.contains(query, ignoreCase = true) ||
-                    entry.customLabel?.contains(query, ignoreCase = true) == true ||
-                    entry.websites.any { it.contains(query, ignoreCase = true) } ||
-                    entry.fullName.contains(query, ignoreCase = true) ||
-                    entry.email.contains(query, ignoreCase = true) ||
-                    entry.company.contains(query, ignoreCase = true) ||
-                    entry.customFields.any {
-                        it.label.contains(query, ignoreCase = true) ||
-                            (!it.isSecret && it.value.contains(query, ignoreCase = true))
-                    }
-            matchesQuery && categoryFilter.matches(entry)
-        }
+        _entries, _searchQuery, _categoryFilter, _sortMode
+    ) { entries, query, categoryFilter, sortMode ->
+        EntryOrganization.sort(
+            entries.filter { entry ->
+                EntryOrganization.matchesQuery(entry, query) && categoryFilter.matches(entry)
+            },
+            sortMode
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun setSortMode(mode: EntrySort) {
+        AppSettings.setSortMode(MyApp.appContext, mode)
+        _sortMode.value = mode
+    }
 
     /** Distinct custom tags with usage counts, most-used first. */
     val customTags: StateFlow<List<CustomTag>> = _entries.map { list ->
@@ -104,7 +104,10 @@ class MainViewModel : ViewModel() {
 
     fun addEntry(entry: PasswordEntry) {
         if (_isLocked.value) return
-        persist { current -> current + entry.copyWithCurrentSchema() }
+        val now = System.currentTimeMillis()
+        persist { current ->
+            current + entry.copy(updatedAt = now, lastUsedAt = 0L).copyWithCurrentSchema()
+        }
     }
 
     /**
@@ -131,11 +134,29 @@ class MainViewModel : ViewModel() {
                 if (existing.id == updatedEntry.id) {
                     updatedEntry.copy(
                         passwordHistory = PasswordHistory.mergeForUpdate(existing, updatedEntry, now),
+                        lastUsedAt = maxOf(existing.lastUsedAt, updatedEntry.lastUsedAt),
+                        updatedAt = now,
                         schemaVersion = VaultSchema.CURRENT
                     )
                 } else {
                     existing
                 }
+            }
+        }
+    }
+
+    /** Records that a credential from this entry was copied or filled. */
+    fun markUsed(entryId: Long) {
+        if (_isLocked.value) return
+        val now = System.currentTimeMillis()
+        viewModelScope.launch {
+            VaultWriteLock.mutex.withLock {
+                val current = _entries.value
+                if (current.none { it.id == entryId }) return@withLock
+                val updated = current.map { entry ->
+                    if (entry.id == entryId) entry.copy(lastUsedAt = now) else entry
+                }
+                saveAndPublish(updated)
             }
         }
     }

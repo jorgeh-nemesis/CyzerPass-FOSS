@@ -1,5 +1,11 @@
 package com.cyzer.cyzerpass
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -19,6 +25,7 @@ import kotlinx.coroutines.launch
  * and clears the in-memory encryption key when it fires.
  */
 object AppLockManager : DefaultLifecycleObserver {
+    // Default idle timeout. The user can change it in Settings (AppSettings).
     const val IDLE_TIMEOUT_MILLIS = 15 * 60 * 1000L
 
     // Document pickers (SAF) launch a separate activity, which would
@@ -35,8 +42,36 @@ object AppLockManager : DefaultLifecycleObserver {
     private val _lockRequested = MutableStateFlow(false)
     val lockRequested: StateFlow<Boolean> = _lockRequested
 
-    fun initialize() {
+    fun initialize(context: Context? = null) {
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+        if (context != null) registerScreenOffReceiver(context.applicationContext)
+    }
+
+    private fun registerScreenOffReceiver(context: Context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                if (intent.action == Intent.ACTION_SCREEN_OFF &&
+                    AppSettings.isLockOnScreenOff(ctx)
+                ) {
+                    lockNow()
+                }
+            }
+        }
+        runCatching {
+            ContextCompat.registerReceiver(
+                context,
+                receiver,
+                IntentFilter(Intent.ACTION_SCREEN_OFF),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        }
+    }
+
+    /** Locks immediately, regardless of the idle timer (used by "Lock now"). */
+    fun lockNow() {
+        pickerGraceUntil = 0L
+        idleJob?.cancel()
+        requestLock()
     }
 
     override fun onStop(owner: LifecycleOwner) {
@@ -49,6 +84,15 @@ object AppLockManager : DefaultLifecycleObserver {
             return
         }
         idleJob?.cancel()
+        // Screen-off also delivers onStop. Honour the user's "lock when screen turns off"
+        // preference there; leaving the app in any other way still locks immediately.
+        val screenOff = runCatching {
+            val pm = MyApp.appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+            pm.isInteractive.not()
+        }.getOrDefault(false)
+        if (screenOff && !AppSettings.isLockOnScreenOff(MyApp.appContext)) {
+            return
+        }
         requestLock()
     }
 
@@ -102,8 +146,9 @@ object AppLockManager : DefaultLifecycleObserver {
 
     private fun resetIdleTimer() {
         idleJob?.cancel()
+        val timeout = AppSettings.getAutoLockTimeout(MyApp.appContext).millis ?: return
         idleJob = scope.launch {
-            delay(IDLE_TIMEOUT_MILLIS)
+            delay(timeout)
             requestLock()
         }
     }

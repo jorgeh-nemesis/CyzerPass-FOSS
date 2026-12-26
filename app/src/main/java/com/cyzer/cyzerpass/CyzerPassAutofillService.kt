@@ -71,8 +71,18 @@ class CyzerPassAutofillService : AutofillService() {
             }
             val matches = matchEntries(entries, target)
             if (matches.isEmpty()) return null
-            matches.take(MAX_DATASETS).forEach { entry ->
+            val offered = matches.take(MAX_DATASETS)
+            offered.forEach { entry ->
                 responseBuilder.addDataset(buildDataset(entry, target))
+            }
+            // A single match is almost certainly the credential being filled; record it
+            // as recently used. With several candidates we can't know which one the
+            // user picks (the framework reports no selection callback), so we skip.
+            if (offered.size == 1) {
+                val entryId = offered.single().id
+                serviceScope.launch {
+                    runCatching { markVaultEntriesUsed(applicationContext, key, listOf(entryId)) }
+                }
             }
         } else {
             responseBuilder.addDataset(buildAuthDataset(target))

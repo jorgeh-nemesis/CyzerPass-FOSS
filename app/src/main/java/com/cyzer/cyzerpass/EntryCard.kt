@@ -47,6 +47,7 @@ fun EntryCard(
     onCopyPhone: () -> Unit,
     onCopyCustomField: (CustomField) -> Unit,
     onShare: () -> Unit,
+    onUsed: () -> Unit = {},
     modifier: Modifier = Modifier,
     showDragHandle: Boolean = false,
     dragHandleModifier: Modifier = Modifier
@@ -176,7 +177,7 @@ fun EntryCard(
                     }
                     if (entry.totpSecret.isNotBlank()) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        TotpCodeRow(secret = entry.totpSecret)
+                        TotpCodeRow(secret = entry.totpSecret, onCopied = onUsed)
                     }
                 }
                 entry.customFields
@@ -360,7 +361,7 @@ fun EntryCard(
  * row is on screen; tapping copies the current code through ClipboardGuard.
  */
 @Composable
-private fun TotpCodeRow(secret: String) {
+private fun TotpCodeRow(secret: String, onCopied: () -> Unit = {}) {
     val context = LocalContext.current
     var now by remember(secret) { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(secret) {
@@ -384,6 +385,7 @@ private fun TotpCodeRow(secret: String) {
                     label = "totp",
                     text = totp.code
                 )
+                onCopied()
                 Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
             }
             .padding(vertical = 2.dp),

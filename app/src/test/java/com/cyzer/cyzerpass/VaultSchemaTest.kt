@@ -98,7 +98,7 @@ class VaultSchemaTest {
         assertEquals(listOf("github.com"), entries.single().websites)
         val migrated = VaultSchema.migrate(entries).single()
         assertEquals(listOf("github.com"), migrated.websites)
-        assertEquals(5, migrated.schemaVersion)
+        assertEquals(VaultSchema.CURRENT, migrated.schemaVersion)
     }
 
     @Test
@@ -172,6 +172,29 @@ class VaultSchemaTest {
         assertEquals("", entry.state)
         assertEquals("", entry.postalCode)
         assertEquals("", entry.country)
+        assertEquals(0L, entry.lastUsedAt)
+        assertEquals(0L, entry.updatedAt)
+    }
+
+    @Test
+    fun usageMetadataSurvivesRoundTripAndMigration() {
+        val entry = PasswordEntry(
+            title = "GitHub",
+            password = "p",
+            websites = listOf("github.com"),
+            lastUsedAt = 1_700_000_000_000L,
+            updatedAt = 1_700_000_000_500L,
+            schemaVersion = VaultSchema.CURRENT
+        )
+        val json = VaultSerialization.gson.toJson(listOf(entry))
+        val type = object : TypeToken<List<PasswordEntry>>() {}.type
+        val decoded: List<PasswordEntry> = VaultSerialization.gson.fromJson(json, type)
+        assertEquals(entry, decoded.single())
+        assertEquals(6, VaultSchema.CURRENT)
+
+        val migrated = VaultSchema.migrate(decoded).single()
+        assertEquals(1_700_000_000_000L, migrated.lastUsedAt)
+        assertEquals(1_700_000_000_500L, migrated.updatedAt)
     }
 }
 

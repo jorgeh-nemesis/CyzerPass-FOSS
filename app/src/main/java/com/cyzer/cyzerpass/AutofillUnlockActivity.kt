@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -75,6 +76,10 @@ class AutofillUnlockActivity : AppCompatActivity() {
     }
 
     private fun finishWithDataset(entry: PasswordEntry, usernameId: AutofillId?, passwordId: AutofillId?) {
+        lifecycleScope.launch {
+            val key = VaultSession.currentKey() ?: return@launch
+            runCatching { markVaultEntriesUsed(applicationContext, key, listOf(entry.id)) }
+        }
         val builder = Dataset.Builder()
         usernameId?.let { builder.setValue(it, AutofillValue.forText(entry.username)) }
         passwordId?.let { builder.setValue(it, AutofillValue.forText(entry.password)) }

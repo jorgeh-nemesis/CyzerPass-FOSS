@@ -3,6 +3,7 @@ package com.cyzer.cyzerpass
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -76,5 +77,29 @@ class PasswordRepository(private val context: Context) {
 
     companion object {
         private const val TAG = "PasswordRepository"
+    }
+}
+
+/**
+ * Updates last-used metadata for [entryIds] directly on disk (used by the autofill
+ * service/activity, which live outside the main ViewModel). Serialized with the UI's
+ * writes through [VaultWriteLock] and notifies the open UI afterwards.
+ */
+suspend fun markVaultEntriesUsed(
+    context: Context,
+    key: javax.crypto.SecretKey,
+    entryIds: Collection<Long>,
+    now: Long = System.currentTimeMillis()
+) {
+    if (entryIds.isEmpty()) return
+    VaultWriteLock.mutex.withLock {
+        val repo = PasswordRepository(context)
+        repo.setEncryptionKey(key)
+        val entries = (repo.loadEntries() as? LoadResult.Success)?.entries ?: return
+        if (entries.none { it.id in entryIds }) return
+        val updated = entries.map { entry ->
+            if (entry.id in entryIds) entry.copy(lastUsedAt = now) else entry
+        }
+        if (repo.saveEntries(updated) is SaveResult.Success) VaultEvents.notifyChanged()
     }
 }
