@@ -29,6 +29,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricPrompt
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -39,6 +40,8 @@ private const val TAG = "SettingsBottomSheet"
 // Hard ceiling for a backup we are willing to read into memory. The on-disk
 // vault is capped at 64 MB payload by BackupManager; allow header overhead.
 private const val MAX_RESTORE_FILE_BYTES = 80L * 1024L * 1024L
+// CSV migrations are small; refuse anything that isn't a text export.
+private const val MAX_CSV_IMPORT_BYTES = 8L * 1024L * 1024L
 
 @Composable
 fun SectionHeader(label: String) {
@@ -177,8 +180,13 @@ fun SettingsBottomSheet(
     var showChangePasswordDialog by rememberSaveable { mutableStateOf(false) }
     var pendingBackup by rememberSaveable { mutableStateOf(false) }
     var pendingRestore by rememberSaveable { mutableStateOf(false) }
+    var pendingCsvExport by rememberSaveable { mutableStateOf(false) }
+    var csvPreview by remember { mutableStateOf(CsvImportPreview(emptyList(), 0, emptySet())) }
+    var showCsvPreview by remember { mutableStateOf(false) }
     var isWorking by remember { mutableStateOf(false) }
     var workingLabel by remember { mutableStateOf<String?>(null) }
+
+    val allEntries by viewModel.allEntries.collectAsStateWithLifecycle()
 
     val biometricEnabled = remember { mutableStateOf(SecurePrefs.isBiometricEnabled(context)) }
 
@@ -197,6 +205,10 @@ fun SettingsBottomSheet(
     val activityNotFoundMsg = stringResource(R.string.activity_not_found)
     val backingUpLabel = stringResource(R.string.backing_up)
     val restoringLabel = stringResource(R.string.restoring)
+    val csvExportSuccessMsg = stringResource(R.string.csv_export_success)
+    val csvExportFailedMsg = stringResource(R.string.csv_export_failed)
+    val csvImportEmptyMsg = stringResource(R.string.csv_import_empty)
+    val csvImportWorkingMsg = stringResource(R.string.csv_import_working)
 
     fun toggleBiometric(enabled: Boolean) {
         if (enabled) {
@@ -368,6 +380,78 @@ fun SettingsBottomSheet(
         }
     }
 
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        AppLockManager.resumeLocking()
+        if (uri == null) {
+            return@rememberLauncherForActivityResult
+        }
+        coroutineScope.launch {
+            val success = withContext(Dispatchers.IO) {
+                try {
+                    val csv = CsvManager.export(viewModel.allEntries.value)
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                        out.write(csv.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                        true
+                    } ?: false
+                } catch (e: Exception) {
+                    Log.e(TAG, "CSV export failed (${e.javaClass.simpleName})")
+                    false
+                }
+            }
+            Toast.makeText(
+                context,
+                if (success) csvExportSuccessMsg else csvExportFailedMsg,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val importCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        AppLockManager.resumeLocking()
+        if (uri == null) {
+            return@rememberLauncherForActivityResult
+        }
+        coroutineScope.launch {
+            isWorking = true
+            workingLabel = csvImportWorkingMsg
+            val preview = withContext(Dispatchers.IO) {
+                try {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                        readWithCap(input, MAX_CSV_IMPORT_BYTES)
+                    }
+                    if (bytes == null) {
+                        null
+                    } else {
+                        CsvManager.parseImport(
+                            text = String(bytes, Charsets.UTF_8),
+                            existing = viewModel.allEntries.value
+                        )
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "CSV import parse failed (${e.javaClass.simpleName})")
+                    null
+                }
+            }
+            isWorking = false
+            workingLabel = null
+            if (preview == null || preview.total == 0) {
+                Toast.makeText(
+                    context,
+                    if (preview == null) csvExportFailedMsg else csvImportEmptyMsg,
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                csvPreview = preview
+                showCsvPreview = true
+            }
+        }
+    }
+
     if (isWorking) {
         AlertDialog(
             onDismissRequest = {},
@@ -377,6 +461,86 @@ fun SettingsBottomSheet(
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(workingLabel ?: "")
+                }
+            }
+        )
+    }
+
+    if (showCsvPreview) {
+        val preview = csvPreview
+        val duplicateCount = preview.duplicateIndices.size
+        val skipped = preview.skippedRows
+        AlertDialog(
+            onDismissRequest = { showCsvPreview = false },
+            title = { Text(stringResource(R.string.csv_import_preview_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.csv_import_preview_msg,
+                        preview.total,
+                        duplicateCount,
+                        skipped
+                    )
+                )
+            },
+            confirmButton = {
+                if (duplicateCount > 0) {
+                    TextButton(onClick = {
+                        val selected = preview.uniqueIndices.map { preview.entries[it] }
+                        viewModel.importEntries(selected)
+                        showCsvPreview = false
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.csv_import_success, selected.size),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }) {
+                        Text(stringResource(R.string.csv_import_skip_duplicates))
+                    }
+                }
+                Button(onClick = {
+                    viewModel.importEntries(preview.entries)
+                    showCsvPreview = false
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.csv_import_success, preview.total),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }) {
+                    Text(
+                        if (duplicateCount > 0) stringResource(R.string.csv_import_all)
+                        else stringResource(R.string.csv_import_confirm)
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCsvPreview = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (pendingCsvExport) {
+        AlertDialog(
+            onDismissRequest = { pendingCsvExport = false },
+            title = { Text(stringResource(R.string.csv_export_warning_title)) },
+            text = { Text(stringResource(R.string.csv_export_warning_msg)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingCsvExport = false
+                        AppLockManager.pauseLocking()
+                        exportCsvLauncher.launch(CsvManager.suggestedFileName())
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(stringResource(R.string.csv_export_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCsvExport = false }) {
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
@@ -456,6 +620,30 @@ fun SettingsBottomSheet(
             sublabel = stringResource(R.string.import_data_sublabel),
             icon = Icons.Default.Restore,
             onClick = { pendingRestore = true }
+        )
+        SettingsItem(
+            label = stringResource(R.string.csv_import_label),
+            sublabel = stringResource(R.string.csv_import_sublabel),
+            icon = Icons.Default.FileUpload,
+            onClick = {
+                AppLockManager.pauseLocking()
+                importCsvLauncher.launch(
+                    arrayOf(
+                        "text/csv",
+                        "text/comma-separated-values",
+                        "text/plain",
+                        "application/csv",
+                        "application/vnd.ms-excel",
+                        "*/*"
+                    )
+                )
+            }
+        )
+        SettingsItem(
+            label = stringResource(R.string.csv_export_label),
+            sublabel = stringResource(R.string.csv_export_sublabel),
+            icon = Icons.Default.FileDownload,
+            onClick = { pendingCsvExport = true }
         )
         SettingsItem(
             label = stringResource(R.string.change_master_password),

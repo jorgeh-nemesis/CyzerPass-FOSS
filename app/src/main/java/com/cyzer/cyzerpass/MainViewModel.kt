@@ -127,6 +127,12 @@ class MainViewModel : ViewModel() {
         persist { current -> current.filter { it.id != entry.id } }
     }
 
+    /** Adds imported entries (CSV) to the vault without touching existing ones. */
+    fun importEntries(entries: List<PasswordEntry>) {
+        if (_isLocked.value || entries.isEmpty()) return
+        persist { current -> current + entries.map { it.copyWithCurrentSchema() } }
+    }
+
     /**
      * Reorders by stable entry id. The UI can be filtered, so positional
      * indices from the visible list must never be applied to the full list.

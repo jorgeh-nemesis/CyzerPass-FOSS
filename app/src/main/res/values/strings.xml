@@ -141,4 +141,67 @@
 
     <string name="vault_load_error">Could not read your vault — it may be corrupted</string>
     <string name="vault_save_error">Failed to save changes</string>
+
+    <!-- TOTP / 2FA -->
+    <string name="totp_secret">2FA secret (TOTP)</string>
+    <string name="totp_secret_hint">Paste a Base32 key or an otpauth:// link, or scan the QR code</string>
+    <string name="totp_secret_invalid">Invalid TOTP key or otpauth link</string>
+    <string name="totp_scan_qr">Scan setup QR code</string>
+    <string name="totp_clear">Clear 2FA secret</string>
+    <string name="totp_code">Two-factor code</string>
+    <string name="totp_copied">2FA code copied</string>
+    <string name="qr_scan_totp_title">Scan 2FA QR code</string>
+    <string name="qr_scan_totp_hint">Point the camera at the QR code shown by the service where you enabled two-factor authentication.</string>
+    <string name="qr_camera_permission_needed">Camera access is needed to scan QR codes.</string>
+    <string name="qr_camera_permission_denied">Camera permission denied. Allow camera access in system settings, or enter the secret manually.</string>
+    <string name="qr_grant_camera">Allow camera</string>
+
+    <!-- Offline health audit -->
+    <string name="health_title">Password health</string>
+    <string name="health_offline_note">Checked on this device only</string>
+    <string name="health_weak">Weak</string>
+    <string name="health_common">Common</string>
+    <string name="health_reused">Reused</string>
+    <string name="health_no_2fa">No 2FA</string>
+    <string name="health_weak_password">Weak password</string>
+    <string name="health_common_password">Common password</string>
+    <string name="health_reused_password">Reused password</string>
+    <string name="health_missing_2fa">No 2FA</string>
+    <string name="health_no_logins">Add a login to see health checks.</string>
+    <string name="health_all_good">No weak, common or reused passwords, and every login has 2FA.</string>
+
+    <!-- CSV import / export -->
+    <string name="csv_import_label">Import CSV</string>
+    <string name="csv_import_sublabel">From Chrome, Bitwarden or another manager</string>
+    <string name="csv_export_label">Export plaintext CSV</string>
+    <string name="csv_export_sublabel">Unencrypted — for migrating to another app</string>
+    <string name="csv_export_warning_title">Export unencrypted CSV?</string>
+    <string name="csv_export_warning_msg">Passwords, notes and 2FA secrets in this file are NOT encrypted. Anyone who opens the file can read them. Use the encrypted backup instead unless you are actively moving to another password manager.</string>
+    <string name="csv_export_confirm">Export plaintext</string>
+    <string name="csv_export_success">CSV exported</string>
+    <string name="csv_export_failed">Could not read or write that file</string>
+    <string name="csv_import_working">Reading CSV&#8230;</string>
+    <string name="csv_import_empty">No importable entries found in that file</string>
+    <string name="csv_import_preview_title">Import entries?</string>
+    <string name="csv_import_preview_msg">%1$d entries found. %2$d look like duplicates of existing entries. %3$d rows skipped. Existing entries are kept.</string>
+    <string name="csv_import_skip_duplicates">Skip duplicates</string>
+    <string name="csv_import_all">Import all</string>
+    <string name="csv_import_confirm">Import</string>
+    <string name="csv_import_success">Imported %1$d entries</string>
+
+    <!-- Entry overflow menu: autofill + TOTP dialogs -->
+    <string name="menu_add">Add</string>
+    <string name="done_action">Done</string>
+    <string name="clear_action">Clear</string>
+    <string name="autofill_label">Autofill</string>
+    <string name="autofill_dialog_desc">Lets Android autofill offer this login on this website or app. Leave empty to disable.</string>
+    <string name="autofill_invalid">Enter a website like example.com or an app ID like com.example.app</string>
+    <string name="totp_dialog_title">Two-factor authentication</string>
+    <string name="totp_dialog_desc">Store a TOTP seed to show live 2FA codes on this entry. Codes are generated offline.</string>
+    <string name="totp_valid">Valid TOTP key</string>
+    <string name="totp_valid_account">Valid · %1$s</string>
+    <string name="totp_valid_issuer_account">Valid · %1$s (%2$s)</string>
+    <string name="totp_remove">Remove 2FA</string>
+    <string name="totp_enabled">Enabled</string>
+    <string name="qr_not_totp">That QR code is not a TOTP setup code.</string>
 </resources>

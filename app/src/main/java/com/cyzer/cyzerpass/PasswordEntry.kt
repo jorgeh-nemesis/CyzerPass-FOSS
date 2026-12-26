@@ -33,6 +33,9 @@ data class PasswordEntry(
     val cardNumber: String = "",
     val cardExpiry: String = "",
     val cardCvv: String = "",
+    // TOTP seed for logins: either a Base32 secret or a full otpauth:// URI.
+    // Stored only inside the encrypted vault; never sent anywhere.
+    val totpSecret: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     // Bumped by VaultSchema.migrate when an entry is rewritten to the current
     // on-disk shape. Missing in pre-2 vaults, so Gson yields 0 and we migrate.
@@ -105,7 +108,7 @@ sealed class CategoryFilter {
  * discarded or silently turned into Logins.
  */
 object VaultSchema {
-    const val CURRENT = 3
+    const val CURRENT = 4
 
     fun migrate(entries: List<PasswordEntry>): List<PasswordEntry> = entries.map { entry ->
         val normalizedCategory = when {

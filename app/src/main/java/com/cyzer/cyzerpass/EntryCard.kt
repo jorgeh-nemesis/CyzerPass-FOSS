@@ -1,5 +1,6 @@
 package com.cyzer.cyzerpass
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -7,14 +8,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import android.widget.Toast
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -128,6 +137,10 @@ fun EntryCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (entry.totpSecret.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        TotpCodeRow(secret = entry.totpSecret)
+                    }
                 }
             }
 
@@ -227,6 +240,81 @@ fun EntryCard(
                 }
             }
         }
+    }
+}
+
+/**
+ * Live RFC 6238 code for an entry with a TOTP seed. Ticks locally only while the
+ * row is on screen; tapping copies the current code through ClipboardGuard.
+ */
+@Composable
+private fun TotpCodeRow(secret: String) {
+    val context = LocalContext.current
+    var now by remember(secret) { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(secret) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(250)
+        }
+    }
+    val totp = remember(secret, now) { Totp.current(secret, now) } ?: return
+    val copiedMsg = stringResource(R.string.totp_copied)
+    val warning = totp.remainingSeconds <= 5
+    val progressColor = if (warning) CyzerColors.Warning else CyzerColors.Accent
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable {
+                ClipboardGuard.copySensitive(
+                    context = context,
+                    label = "totp",
+                    text = totp.code
+                )
+                Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
+            }
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Timer,
+            contentDescription = stringResource(R.string.totp_code),
+            tint = progressColor,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = totp.display,
+            style = MonoCredentialStyle,
+            color = progressColor,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .width(34.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(CyzerColors.Outline)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(
+                        (totp.remainingSeconds.toFloat() / totp.periodSeconds.coerceAtLeast(1))
+                            .coerceIn(0f, 1f)
+                    )
+                    .background(progressColor)
+            )
+        }
+        Text(
+            text = "${totp.remainingSeconds}s",
+            style = MaterialTheme.typography.labelSmall,
+            color = CyzerColors.TextSecondary
+        )
     }
 }
 

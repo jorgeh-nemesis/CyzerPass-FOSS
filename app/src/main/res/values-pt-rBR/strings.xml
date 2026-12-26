@@ -141,4 +141,67 @@
 
     <string name="vault_load_error">Não foi possível ler seu cofre — ele pode estar corrompido</string>
     <string name="vault_save_error">Falha ao salvar as alterações</string>
+
+    <!-- TOTP / 2FA -->
+    <string name="totp_secret">Chave 2FA (TOTP)</string>
+    <string name="totp_secret_hint">Cole uma chave Base32 ou um link otpauth://, ou escaneie o QR code</string>
+    <string name="totp_secret_invalid">Chave TOTP ou link otpauth inválido</string>
+    <string name="totp_scan_qr">Escanear QR code de configuração</string>
+    <string name="totp_clear">Limpar chave 2FA</string>
+    <string name="totp_code">Código de dois fatores</string>
+    <string name="totp_copied">Código 2FA copiado</string>
+    <string name="qr_scan_totp_title">Escanear QR code 2FA</string>
+    <string name="qr_scan_totp_hint">Aponte a câmera para o QR code exibido pelo serviço onde você ativou a autenticação em dois fatores.</string>
+    <string name="qr_camera_permission_needed">O acesso à câmera é necessário para escanear QR codes.</string>
+    <string name="qr_camera_permission_denied">Permissão de câmera negada. Ative o acesso à câmera nas configurações do sistema ou informe a chave manualmente.</string>
+    <string name="qr_grant_camera">Permitir câmera</string>
+
+    <!-- Auditoria de saúde offline -->
+    <string name="health_title">Saúde das senhas</string>
+    <string name="health_offline_note">Verificado somente neste aparelho</string>
+    <string name="health_weak">Fracas</string>
+    <string name="health_common">Comuns</string>
+    <string name="health_reused">Reusadas</string>
+    <string name="health_no_2fa">Sem 2FA</string>
+    <string name="health_weak_password">Senha fraca</string>
+    <string name="health_common_password">Senha comum</string>
+    <string name="health_reused_password">Senha reusada</string>
+    <string name="health_missing_2fa">Sem 2FA</string>
+    <string name="health_no_logins">Adicione um login para ver as verificações de saúde.</string>
+    <string name="health_all_good">Nenhuma senha fraca, comum ou reusada, e todos os logins têm 2FA.</string>
+
+    <!-- Importação / exportação CSV -->
+    <string name="csv_import_label">Importar CSV</string>
+    <string name="csv_import_sublabel">Do Chrome, Bitwarden ou outro gerenciador</string>
+    <string name="csv_export_label">Exportar CSV em texto simples</string>
+    <string name="csv_export_sublabel">Sem criptografia — para migrar para outro app</string>
+    <string name="csv_export_warning_title">Exportar CSV sem criptografia?</string>
+    <string name="csv_export_warning_msg">As senhas, notas e chaves 2FA neste arquivo NÃO estão criptografadas. Qualquer pessoa que abrir o arquivo pode lê-las. Use o backup criptografado, a menos que esteja migrando para outro gerenciador de senhas.</string>
+    <string name="csv_export_confirm">Exportar em texto simples</string>
+    <string name="csv_export_success">CSV exportado</string>
+    <string name="csv_export_failed">Não foi possível ler ou gravar esse arquivo</string>
+    <string name="csv_import_working">Lendo CSV&#8230;</string>
+    <string name="csv_import_empty">Nenhuma entrada importável encontrada nesse arquivo</string>
+    <string name="csv_import_preview_title">Importar entradas?</string>
+    <string name="csv_import_preview_msg">%1$d entradas encontradas. %2$d parecem duplicatas de entradas existentes. %3$d linhas ignoradas. As entradas existentes são mantidas.</string>
+    <string name="csv_import_skip_duplicates">Ignorar duplicatas</string>
+    <string name="csv_import_all">Importar todas</string>
+    <string name="csv_import_confirm">Importar</string>
+    <string name="csv_import_success">Importadas %1$d entradas</string>
+
+    <!-- Menu de overflow da entrada: diálogos de autofill + TOTP -->
+    <string name="menu_add">Adicionar</string>
+    <string name="done_action">Concluído</string>
+    <string name="clear_action">Limpar</string>
+    <string name="autofill_label">Preenchimento automático</string>
+    <string name="autofill_dialog_desc">Permite que o preenchimento automático do Android ofereça este login neste site ou app. Deixe vazio para desativar.</string>
+    <string name="autofill_invalid">Informe um site como exemplo.com ou um ID de app como com.exemplo.app</string>
+    <string name="totp_dialog_title">Autenticação em dois fatores</string>
+    <string name="totp_dialog_desc">Armazene uma chave TOTP para exibir códigos 2FA ao vivo nesta entrada. Os códigos são gerados offline.</string>
+    <string name="totp_valid">Chave TOTP válida</string>
+    <string name="totp_valid_account">Válida · %1$s</string>
+    <string name="totp_valid_issuer_account">Válida · %1$s (%2$s)</string>
+    <string name="totp_remove">Remover 2FA</string>
+    <string name="totp_enabled">Ativado</string>
+    <string name="qr_not_totp">Esse QR code não é um código de configuração TOTP.</string>
 </resources>

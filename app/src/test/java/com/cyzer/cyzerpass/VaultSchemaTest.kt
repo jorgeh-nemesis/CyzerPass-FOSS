@@ -102,6 +102,7 @@ class VaultSchemaTest {
         assertEquals("", entry.cardNumber)
         assertEquals("", entry.cardHolder)
         assertEquals("", entry.cardCvv)
+        assertEquals("", entry.totpSecret)
         assertEquals(0, entry.schemaVersion)
     }
 }

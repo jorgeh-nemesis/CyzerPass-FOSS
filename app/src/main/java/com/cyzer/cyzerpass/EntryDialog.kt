@@ -11,8 +11,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -68,7 +73,11 @@ fun EntryDialog(
     var cardNumber by rememberSaveable { mutableStateOf(initialEntry?.cardNumber ?: "") }
     var cardExpiry by rememberSaveable { mutableStateOf(initialEntry?.cardExpiry ?: "") }
     var cardCvv by rememberSaveable { mutableStateOf(initialEntry?.cardCvv ?: "") }
+    var totpSecret by rememberSaveable { mutableStateOf(initialEntry?.totpSecret ?: "") }
+    var showAutofillDialog by rememberSaveable { mutableStateOf(false) }
+    var showTotpDialog by rememberSaveable { mutableStateOf(false) }
 
+    var overflowMenuExpanded by remember { mutableStateOf(false) }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
     var tagMenuExpanded by remember { mutableStateOf(false) }
 
@@ -102,6 +111,8 @@ fun EntryDialog(
     val hasTagSuggestions = suggestions.isNotEmpty() ||
         (normalizedTag.isNotEmpty() && !exactMatch && !tagTooLong)
 
+    // Autofill and TOTP are edited in their own dialogs, which only commit valid
+    // values, so the sheet itself only has to validate its visible fields.
     val canSave = title.isNotBlank() && !customInvalid && when (option) {
         OPTION_LOGINS -> username.isNotBlank() && password.isNotBlank()
         OPTION_CARDS -> true
@@ -135,7 +146,6 @@ fun EntryDialog(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "favoriteScale"
     )
-
     ModalBottomSheet(
         onDismissRequest = { hideThen() },
         sheetState = sheetState,
@@ -161,7 +171,8 @@ fun EntryDialog(
                 Text(
                     text = if (initialEntry == null) stringResource(R.string.add_entry) else stringResource(R.string.edit_entry),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = { isFavorite = !isFavorite }) {
                     Icon(
@@ -173,6 +184,61 @@ fun EntryDialog(
                             scaleY = favoriteScale
                         }
                     )
+                }
+                if (option != OPTION_CARDS) {
+                    Box {
+                        IconButton(onClick = { overflowMenuExpanded = true }) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = stringResource(R.string.more_actions),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = overflowMenuExpanded,
+                            onDismissRequest = { overflowMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(Icons.Default.Language, contentDescription = null)
+                                },
+                                text = { Text(stringResource(R.string.autofill_label)) },
+                                trailingIcon = {
+                                    Text(
+                                        text = website.takeIf { it.isNotBlank() }
+                                            ?: stringResource(R.string.menu_add),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (website.isNotBlank()) CyzerColors.Accent else CyzerColors.TextSecondary
+                                    )
+                                },
+                                onClick = {
+                                    overflowMenuExpanded = false
+                                    showAutofillDialog = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(Icons.Default.Security, contentDescription = null)
+                                },
+                                text = { Text(stringResource(R.string.totp_dialog_title)) },
+                                trailingIcon = {
+                                    Text(
+                                        text = if (totpSecret.isNotBlank()) {
+                                            stringResource(R.string.totp_enabled)
+                                        } else {
+                                            stringResource(R.string.menu_add)
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (totpSecret.isNotBlank()) CyzerColors.Accent else CyzerColors.TextSecondary
+                                    )
+                                },
+                                onClick = {
+                                    overflowMenuExpanded = false
+                                    showTotpDialog = true
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -410,22 +476,6 @@ fun EntryDialog(
                     Spacer(modifier = Modifier.height(6.dp))
                     PasswordStrengthIndicator(password)
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-
-                OutlinedTextField(
-                    value = website,
-                    onValueChange = { website = it.take(MAX_WEBSITE_LENGTH) },
-                    label = { Text(stringResource(R.string.website_or_app)) },
-                    supportingText = { Text(stringResource(R.string.website_or_app_hint)) },
-                    singleLine = true,
-                    textStyle = LocalTextStyle.current.merge(MonoCredentialStyle),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
 
             HorizontalDivider(
@@ -478,6 +528,13 @@ fun EntryDialog(
                             cardNumber = if (option == OPTION_CARDS) cardNumber.trim() else "",
                             cardExpiry = if (option == OPTION_CARDS) cardExpiry.trim() else "",
                             cardCvv = if (option == OPTION_CARDS) cardCvv.trim() else "",
+                            totpSecret = if (option == OPTION_CARDS) "" else {
+                                if (totpSecret.isNotBlank() && Totp.isValid(totpSecret)) {
+                                    Totp.normalizeForStorage(totpSecret)
+                                } else {
+                                    ""
+                                }
+                            },
                             schemaVersion = VaultSchema.CURRENT
                         )
                         hideThen { onSave(entry) }
@@ -488,6 +545,263 @@ fun EntryDialog(
                 }
             }
         }
+    }
+
+    if (showAutofillDialog) {
+        AutofillSetupDialog(
+            initialWebsite = website,
+            onDismiss = { showAutofillDialog = false },
+            onDone = { normalized ->
+                website = normalized
+                showAutofillDialog = false
+            }
+        )
+    }
+
+    if (showTotpDialog) {
+        TotpSetupDialog(
+            initialSecret = totpSecret,
+            onDismiss = { showTotpDialog = false },
+            onDone = { normalized ->
+                totpSecret = normalized
+                showTotpDialog = false
+            }
+        )
+    }
+}
+
+/**
+ * Nested dialog behind the sheet's overflow menu. Keeps the website/app binding off
+ * the main form; commits the canonical host or package id so the menu summary and
+ * autofill matcher agree.
+ */
+@Composable
+private fun AutofillSetupDialog(
+    initialWebsite: String,
+    onDismiss: () -> Unit,
+    onDone: (String) -> Unit
+) {
+    var value by rememberSaveable { mutableStateOf(initialWebsite) }
+    val normalized = remember(value) { AutofillMatcher.normalizeSite(value) }
+    val invalid = value.isNotBlank() && normalized.isEmpty()
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.autofill_label)) },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(R.string.autofill_dialog_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it.take(MAX_WEBSITE_LENGTH) },
+                    label = { Text(stringResource(R.string.website_or_app)) },
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                if (invalid) R.string.autofill_invalid
+                                else R.string.website_or_app_hint
+                            )
+                        )
+                    },
+                    isError = invalid,
+                    singleLine = true,
+                    textStyle = LocalTextStyle.current.merge(MonoCredentialStyle),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = {
+                        keyboard?.hide()
+                        if (!invalid) onDone(normalized)
+                    }),
+                    trailingIcon = {
+                        if (value.isNotEmpty()) {
+                            IconButton(onClick = { value = "" }) {
+                                Icon(
+                                    Icons.Default.Clear,
+                                    contentDescription = stringResource(R.string.clear_action)
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onDone(normalized) },
+                enabled = !invalid
+            ) {
+                Text(stringResource(R.string.done_action))
+            }
+        },
+        dismissButton = {
+            Row {
+                if (initialWebsite.isNotBlank()) {
+                    TextButton(onClick = { onDone("") }) {
+                        Text(stringResource(R.string.clear_action))
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        }
+    )
+}
+
+/**
+ * Nested dialog behind the sheet's overflow menu for TOTP setup. The input is
+ * validated before it is handed back to the sheet, and the QR scanner sits on top
+ * of this dialog so non-TOTP codes can be rejected without losing what was typed.
+ */
+@Composable
+private fun TotpSetupDialog(
+    initialSecret: String,
+    onDismiss: () -> Unit,
+    onDone: (String) -> Unit
+) {
+    var value by rememberSaveable { mutableStateOf(initialSecret) }
+    var showScanner by rememberSaveable { mutableStateOf(false) }
+    var qrRejected by rememberSaveable { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val notTotpMsg = stringResource(R.string.qr_not_totp)
+
+    val config = remember(value) { if (value.isNotBlank()) Totp.parse(value) else null }
+    val invalid = value.isNotBlank() && config == null
+    val status = config?.let { parsed ->
+        when {
+            parsed.issuer.isNotBlank() && parsed.account.isNotBlank() ->
+                stringResource(R.string.totp_valid_issuer_account, parsed.issuer, parsed.account)
+            parsed.account.isNotBlank() ->
+                stringResource(R.string.totp_valid_account, parsed.account)
+            else -> stringResource(R.string.totp_valid)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.totp_dialog_title)) },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(R.string.totp_dialog_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = {
+                        value = it
+                        qrRejected = false
+                    },
+                    label = { Text(stringResource(R.string.totp_secret)) },
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                if (invalid) R.string.totp_secret_invalid
+                                else R.string.totp_secret_hint
+                            )
+                        )
+                    },
+                    isError = invalid,
+                    singleLine = true,
+                    textStyle = LocalTextStyle.current.merge(MonoCredentialStyle),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
+                    trailingIcon = {
+                        if (value.isNotEmpty()) {
+                            IconButton(onClick = {
+                                value = ""
+                                qrRejected = false
+                            }) {
+                                Icon(
+                                    Icons.Default.Clear,
+                                    contentDescription = stringResource(R.string.totp_clear)
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (status != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = status,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CyzerColors.Accent
+                    )
+                }
+                if (qrRejected) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = notTotpMsg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { showScanner = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        Icons.Default.QrCodeScanner,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.totp_scan_qr))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onDone(
+                        if (value.isBlank() || config == null) "" else Totp.normalizeForStorage(value)
+                    )
+                },
+                enabled = !invalid
+            ) {
+                Text(stringResource(R.string.done_action))
+            }
+        },
+        dismissButton = {
+            Row {
+                if (initialSecret.isNotBlank()) {
+                    TextButton(onClick = { onDone("") }) {
+                        Text(stringResource(R.string.totp_remove), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        }
+    )
+
+    if (showScanner) {
+        QrScannerDialog(
+            onDismiss = { showScanner = false },
+            onScanned = { payload ->
+                showScanner = false
+                if (Totp.isValid(payload)) {
+                    value = Totp.normalizeForStorage(payload)
+                    qrRejected = false
+                } else {
+                    qrRejected = true
+                }
+            }
+        )
     }
 }
 

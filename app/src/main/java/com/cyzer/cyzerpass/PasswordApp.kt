@@ -61,6 +61,7 @@ fun PasswordApp(viewModel: MainViewModel) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var isReorderMode by rememberSaveable { mutableStateOf(false) }
     var isSearching by rememberSaveable { mutableStateOf(false) }
+    var showHealth by rememberSaveable { mutableStateOf(false) }
     var managingTag by remember { mutableStateOf<CustomTag?>(null) }
 
     val context = LocalContext.current
@@ -193,6 +194,13 @@ fun PasswordApp(viewModel: MainViewModel) {
                             Icon(
                                 if (isSearching) Icons.Default.Close else Icons.Default.Search,
                                 contentDescription = stringResource(R.string.search),
+                                tint = CyzerColors.TextPrimary
+                            )
+                        }
+                        IconButton(onClick = { showHealth = true }) {
+                            Icon(
+                                Icons.Default.Shield,
+                                contentDescription = stringResource(R.string.health_title),
                                 tint = CyzerColors.TextPrimary
                             )
                         }
@@ -352,6 +360,17 @@ fun PasswordApp(viewModel: MainViewModel) {
             onSave = { entry ->
                 viewModel.updateEntry(entry)
                 editingEntry.value = null
+            }
+        )
+    }
+
+    if (showHealth) {
+        HealthSheet(
+            entries = allEntries,
+            onDismiss = { showHealth = false },
+            onEditEntry = { entry ->
+                showHealth = false
+                editingEntry.value = entry
             }
         )
     }

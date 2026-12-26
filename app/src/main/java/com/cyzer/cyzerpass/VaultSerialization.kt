@@ -47,6 +47,7 @@ private class PasswordEntryDeserializer : JsonDeserializer<PasswordEntry> {
             cardNumber = o.string("cardNumber").orEmpty(),
             cardExpiry = o.string("cardExpiry").orEmpty(),
             cardCvv = o.string("cardCvv").orEmpty(),
+            totpSecret = o.string("totpSecret").orEmpty(),
             createdAt = o.string("createdAt")?.toLongOrNull() ?: now,
             schemaVersion = o.string("schemaVersion")?.toIntOrNull()
                 ?: o.get("schemaVersion")?.takeIf { !it.isJsonNull }?.asInt
