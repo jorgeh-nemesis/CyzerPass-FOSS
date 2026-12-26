@@ -1,6 +1,5 @@
 package com.cyzer.cyzerpass
 
-import android.widget.Toast
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -21,11 +20,8 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -39,7 +35,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -110,14 +105,12 @@ fun EntryDialog(
     var totpSecret by rememberSaveable { mutableStateOf(initialEntry?.totpSecret ?: "") }
     var showTotpDialog by rememberSaveable { mutableStateOf(false) }
 
-    var overflowMenuExpanded by remember { mutableStateOf(false) }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
     var tagMenuExpanded by remember { mutableStateOf(false) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
-    val context = LocalContext.current
 
     val titleFocus = remember { FocusRequester() }
     val fullNameFocus = remember { FocusRequester() }
@@ -185,8 +178,7 @@ fun EntryDialog(
     val sheetFill = rememberGlassSheetFill()
     // The sheet is its own window; blur its content while a nested overflow menu or
     // setup dialog is open so those glass surfaces have a real backdrop to show.
-    val blurSheetContent = rememberGlassEnabled() &&
-        (overflowMenuExpanded || showTotpDialog)
+    val blurSheetContent = rememberGlassEnabled() && showTotpDialog
 
     ModalBottomSheet(
         onDismissRequest = { hideThen() },
@@ -237,73 +229,16 @@ fun EntryDialog(
                     )
                 }
                 if (option != OPTION_CARDS && option != OPTION_IDENTITIES) {
-                    Box {
-                        IconButton(onClick = { overflowMenuExpanded = true }) {
-                            Icon(
-                                Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.more_actions),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        GlassDropdownMenu(
-                            expanded = overflowMenuExpanded,
-                            onDismissRequest = { overflowMenuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(Icons.Default.Person, contentDescription = null)
-                                },
-                                text = { Text(stringResource(R.string.copy_username)) },
-                                enabled = username.isNotBlank(),
-                                onClick = {
-                                    overflowMenuExpanded = false
-                                    ClipboardGuard.copySensitive(context, "username", username)
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.username_copied),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(Icons.Default.VpnKey, contentDescription = null)
-                                },
-                                text = { Text(stringResource(R.string.copy_password)) },
-                                enabled = password.isNotBlank(),
-                                onClick = {
-                                    overflowMenuExpanded = false
-                                    ClipboardGuard.copySensitive(context, "password", password)
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.password_copied),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(Icons.Default.Security, contentDescription = null)
-                                },
-                                text = { Text(stringResource(R.string.totp_dialog_title)) },
-                                trailingIcon = {
-                                    Text(
-                                        text = if (totpSecret.isNotBlank()) {
-                                            stringResource(R.string.totp_enabled)
-                                        } else {
-                                            stringResource(R.string.menu_add)
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (totpSecret.isNotBlank()) CyzerColors.Accent else CyzerColors.TextSecondary
-                                    )
-                                },
-                                onClick = {
-                                    overflowMenuExpanded = false
-                                    showTotpDialog = true
-                                }
-                            )
-                        }
+                    IconButton(onClick = { showTotpDialog = true }) {
+                        Icon(
+                            Icons.Default.Security,
+                            contentDescription = stringResource(R.string.totp_dialog_title),
+                            tint = if (totpSecret.isNotBlank()) {
+                                CyzerColors.Accent
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
                     }
                 }
             }
