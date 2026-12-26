@@ -249,40 +249,38 @@ fun EntryDialog(
                             expanded = overflowMenuExpanded,
                             onDismissRequest = { overflowMenuExpanded = false }
                         ) {
-                            if (username.isNotBlank()) {
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(Icons.Default.Person, contentDescription = null)
-                                    },
-                                    text = { Text(stringResource(R.string.copy_username)) },
-                                    onClick = {
-                                        overflowMenuExpanded = false
-                                        ClipboardGuard.copySensitive(context, "username", username)
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.username_copied),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                )
-                            }
-                            if (password.isNotBlank()) {
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(Icons.Default.VpnKey, contentDescription = null)
-                                    },
-                                    text = { Text(stringResource(R.string.copy_password)) },
-                                    onClick = {
-                                        overflowMenuExpanded = false
-                                        ClipboardGuard.copySensitive(context, "password", password)
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.password_copied),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                )
-                            }
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(Icons.Default.Person, contentDescription = null)
+                                },
+                                text = { Text(stringResource(R.string.copy_username)) },
+                                enabled = username.isNotBlank(),
+                                onClick = {
+                                    overflowMenuExpanded = false
+                                    ClipboardGuard.copySensitive(context, "username", username)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.username_copied),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(Icons.Default.VpnKey, contentDescription = null)
+                                },
+                                text = { Text(stringResource(R.string.copy_password)) },
+                                enabled = password.isNotBlank(),
+                                onClick = {
+                                    overflowMenuExpanded = false
+                                    ClipboardGuard.copySensitive(context, "password", password)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.password_copied),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            )
                             HorizontalDivider()
                             DropdownMenuItem(
                                 leadingIcon = {
