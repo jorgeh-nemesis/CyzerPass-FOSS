@@ -188,7 +188,7 @@ unsigned APK. See [`RELEASE.md`](RELEASE.md) for the maintainer procedure.
 ./gradlew test
 ```
 
-The 105 host-side tests cover the crypto layer (key/verifier separation, PBKDF2
+The 107 host-side tests cover the crypto layer (key/verifier separation, PBKDF2
 legacy compatibility, AES-GCM round-trip and tamper detection), vault schema
 migration (legacy categories to tags, whitespace normalization, tag limits,
 missing-field defaults, usage timestamps, website inference, password-strength
@@ -197,7 +197,7 @@ ids), TOTP parsing, password history, vector generation, search/sort and merge
 logic, backup format v1/v2/v3 parsing, decryption and tamper detection, CSV
 round-trips, the lockout policy (backoff, restart persistence, clock changes),
 vault recovery from the previous copy, the clipboard clear decision, and the
-Cyzer Gen contract and built-in fallback generator.
+Cyzer Gen contract, built-in fallback generator and shared strength model.
 
 ## Icons
 

@@ -317,6 +317,33 @@ class PasswordStrengthTest {
     }
 
     @Test
+    fun passphrasesMatchCyzerGenEntropy() {
+        // Gen: words x log2(2053) bits, with <40 Weak, <60 Fair, <80 Strong, else Very Strong.
+        assertEquals(PasswordStrength.WEAK, PasswordStrengthMeter.evaluate("Correct-Horse-Battery"))
+        assertEquals(PasswordStrength.WEAK, PasswordStrengthMeter.evaluate("apple-banana-cherry"))
+        assertEquals(PasswordStrength.FAIR, PasswordStrengthMeter.evaluate("Correct-Horse-Battery-Staple"))
+        assertEquals(PasswordStrength.FAIR, PasswordStrengthMeter.evaluate("apple-banana-cherry-grape-mango"))
+        assertEquals(PasswordStrength.GOOD, PasswordStrengthMeter.evaluate("apple-banana-cherry-grape-mango-lemon"))
+        assertEquals(
+            PasswordStrength.STRONG,
+            PasswordStrengthMeter.evaluate("apple-banana-cherry-grape-mango-lemon-peach-plum")
+        )
+        assertEquals(33.0, PasswordStrengthMeter.estimateBits("Correct-Horse-Battery"), 0.001)
+        assertEquals(66.0, PasswordStrengthMeter.estimateBits("cat-dog-fox-owl-hen-cow"), 0.001)
+    }
+
+    @Test
+    fun randomPasswordsUseLengthTimesLog2Pool() {
+        // 8 lowercase: 8 * log2(26) = 37.6 bits -> Weak
+        assertEquals(PasswordStrength.WEAK, PasswordStrengthMeter.evaluate("abcdefgh"))
+        // 12 chars with lower + upper + digits: 12 * log2(62) = 71.4 bits -> Good
+        assertEquals(PasswordStrength.GOOD, PasswordStrengthMeter.evaluate("Abcdefgh1234"))
+        // 16 chars with all four classes: 16 * log2(90) = 103.9 bits -> Strong
+        assertEquals(PasswordStrength.STRONG, PasswordStrengthMeter.evaluate("Abcdefgh1234!@#$"))
+        assertEquals(16 * 6.491853, PasswordStrengthMeter.estimateBits("Abcdefgh1234!@#$"), 0.001)
+    }
+
+    @Test
     fun policyRequiresMinimumLength() {
         assertFalse(PasswordPolicy.meetsMinimum("short"))
         assertTrue(PasswordPolicy.meetsMinimum("longenough"))

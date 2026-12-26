@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Passphrase strength now matches Cyzer Gen: a passphrase is estimated at 11 bits per word
+  (Cyzer Gen's 2,053-word list) and other passwords use length × log2(pool), with the same
+  40/60/80-bit thresholds. A 3-word passphrase now reads Weak in both apps instead of Good in
+  Cyzer Pass.
+
 ### Added
 
 - **Cyzer Gen integration (Phase 4):** the login editor has a Generate password action that asks
@@ -28,7 +35,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   entries or Replace vault. Backup format v3 adds a creation timestamp; v1 and v2 stay readable.
 - Long-pressing an entry card toggles manual reorder mode, which is now the only way to enter it.
 - Unit tests for search/sort/merge, schema 6, backup v1/v2/v3, the Cyzer Gen contract and the
-  built-in fallback generator (105 host-side tests in total).
+  built-in fallback generator and the shared strength model (107 host-side tests in total).
 
 ## [1.1.0] - 2026-12-23
 
