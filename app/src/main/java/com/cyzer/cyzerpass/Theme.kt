@@ -46,15 +46,31 @@ object CyzerColors {
     val SurfaceElevated = Color(0xFF222222)
     val SurfaceHighlight = Color(0xFF2A2A2A)
     val Outline = Color(0xFF333333)
-    val Accent = Color(0xFF2EFC54)
-    val AccentSoft = Color(0x152EFC54)
-    val AccentBorder = Color(0x502EFC54)
+    // Cyzer brand palette (Identidade Visual v3): Signal is the accent,
+    // Growth is the slightly deeper companion used for secondary text.
+    val Accent = Color(0xFF00CF6A)
+    val AccentSoft = Color(0x1500CF6A)
+    val AccentBorder = Color(0x5000CF6A)
+    val AccentTrack = Color(0x3000CF6A)
+    val Growth = Color(0xFF06B051)
     val TextPrimary = Color(0xFFFFFFFF)
     val TextSecondary = Color(0xFFB0B0B0)
     val TextMuted = Color(0xFF8A8A8A)
     val Warning = Color(0xFFFFC857)
     val WarningSoft = Color(0x1AFFC857)
     val Danger = Color(0xFFFF6B6B)
+
+    // Dark glass tokens, mirroring the Cyzer site's --cz-glass variables.
+    val GlassCardFill = Color(0xE00E110F)
+    val GlassBarFill = Color(0xD90F1210)
+    val GlassSheetFill = Color(0xF20D100E)
+    // More translucent fills used when real backdrop blur is live (API 31+), kept a
+    // touch darker so the glass reads as sober and premium over the blurred content.
+    val GlassCardFillBlurred = Color(0xC40A0D0B)
+    val GlassSheetFillBlurred = Color(0xD4080B09)
+    val GlassHighlight = Color(0x26FFFFFF)
+    val AmbientGlow = Color(0x1700CF6A)
+    val AmbientGlowSoft = Color(0x0F00CF6A)
 }
 
 // Standard surface tone used across cards, dialogs, and settings rows for
@@ -90,7 +106,7 @@ private val DarkColorScheme = darkColorScheme(
     onPrimary = Color.Black,
     primaryContainer = CyzerColors.Background,
     onPrimaryContainer = Color.White,
-    secondary = Color(0xFF00FF41),
+    secondary = CyzerColors.Growth,
     background = CyzerColors.Background,
     onBackground = CyzerColors.TextPrimary,
     surface = CyzerColors.SurfaceElevated,

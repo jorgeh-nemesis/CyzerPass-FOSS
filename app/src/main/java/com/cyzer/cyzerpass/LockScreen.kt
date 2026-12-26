@@ -80,18 +80,20 @@ fun LockScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(CyzerColors.AccentSoft, Color.Transparent),
-                    radius = 900f
-                )
-            )
+            .cyzerAmbientBackground()
             .verticalScroll(rememberScrollState())
             .imePadding()
-            .padding(32.dp),
+            .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+      Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .cyzerGlass(RoundedCornerShape(26.dp), CyzerColors.GlassCardFill)
+            .padding(horizontal = 22.dp, vertical = 26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+      ) {
         Row {
             Text(
                 text = "Cyzer",
@@ -320,5 +322,6 @@ fun LockScreen(
                 Text(stringResource(R.string.unlock_with_biometrics))
             }
         }
+      }
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -43,6 +46,10 @@ import kotlinx.coroutines.launch
 private const val OPTION_LOGINS = "logins"
 private const val OPTION_CARDS = "cards"
 private const val OPTION_CUSTOM = "custom"
+
+// Glass surface shared by the two overflow-menu dialogs so they match the QR
+// card and the sheets instead of falling back to the flat Material surface.
+private val GlassDialogShape = RoundedCornerShape(24.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -146,18 +153,33 @@ fun EntryDialog(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "favoriteScale"
     )
+    val sheetFill = rememberGlassSheetFill()
+    // The sheet is its own window; blur its content while a nested overflow menu or
+    // setup dialog is open so those glass surfaces have a real backdrop to show.
+    val blurSheetContent = rememberGlassEnabled() &&
+        (overflowMenuExpanded || showAutofillDialog || showTotpDialog)
+
     ModalBottomSheet(
         onDismissRequest = { hideThen() },
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
+        shape = CyzerSheetShape,
+        containerColor = sheetFill,
         contentColor = MaterialTheme.colorScheme.onSurface,
         dragHandle = {
-            BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outline)
+            BottomSheetDefaults.DragHandle(color = CyzerColors.GlassHighlight)
         }
     ) {
+        GlassWindowBackdrop()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(
+                    if (blurSheetContent) {
+                        Modifier.blur(GlassWindowBlurRadius, GlassWindowBlurRadius)
+                    } else {
+                        Modifier
+                    }
+                )
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .padding(horizontal = 20.dp)
@@ -194,7 +216,7 @@ fun EntryDialog(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        DropdownMenu(
+                        GlassDropdownMenu(
                             expanded = overflowMenuExpanded,
                             onDismissRequest = { overflowMenuExpanded = false }
                         ) {
@@ -585,12 +607,18 @@ private fun AutofillSetupDialog(
     val normalized = remember(value) { AutofillMatcher.normalizeSite(value) }
     val invalid = value.isNotBlank() && normalized.isEmpty()
     val keyboard = LocalSoftwareKeyboardController.current
+    val dialogFill = rememberGlassCardFill()
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.cyzerGlass(GlassDialogShape, dialogFill),
+        shape = GlassDialogShape,
+        containerColor = Color.Transparent,
+        tonalElevation = 0.dp,
         title = { Text(stringResource(R.string.autofill_label)) },
         text = {
             Column {
+                GlassWindowBackdrop()
                 Text(
                     text = stringResource(R.string.autofill_dialog_desc),
                     style = MaterialTheme.typography.bodySmall,
@@ -673,6 +701,7 @@ private fun TotpSetupDialog(
     var qrRejected by rememberSaveable { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val notTotpMsg = stringResource(R.string.qr_not_totp)
+    val dialogFill = rememberGlassCardFill()
 
     val config = remember(value) { if (value.isNotBlank()) Totp.parse(value) else null }
     val invalid = value.isNotBlank() && config == null
@@ -688,9 +717,14 @@ private fun TotpSetupDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.cyzerGlass(GlassDialogShape, dialogFill),
+        shape = GlassDialogShape,
+        containerColor = Color.Transparent,
+        tonalElevation = 0.dp,
         title = { Text(stringResource(R.string.totp_dialog_title)) },
         text = {
             Column {
+                GlassWindowBackdrop()
                 Text(
                     text = stringResource(R.string.totp_dialog_desc),
                     style = MaterialTheme.typography.bodySmall,

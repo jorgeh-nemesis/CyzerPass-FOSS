@@ -377,10 +377,14 @@ fun PasswordApp(viewModel: MainViewModel) {
 
     if (showSettings) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetFill = rememberGlassSheetFill()
         ModalBottomSheet(
             onDismissRequest = { showSettings = false },
-            sheetState = sheetState
+            sheetState = sheetState,
+            shape = CyzerSheetShape,
+            containerColor = sheetFill
         ) {
+            GlassWindowBackdrop()
             SettingsBottomSheet(
                 viewModel = viewModel,
                 onBackupComplete = { success: Boolean ->

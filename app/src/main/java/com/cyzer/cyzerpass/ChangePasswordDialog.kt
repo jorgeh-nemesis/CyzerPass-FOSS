@@ -1,6 +1,8 @@
 package com.cyzer.cyzerpass
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -65,11 +67,19 @@ fun ChangePasswordDialog(
         )
     }
 
+    val dialogFill = rememberGlassCardFill()
+    val dialogShape = RoundedCornerShape(24.dp)
+
     Dialog(onDismissRequest = onDismiss) {
+        GlassWindowBackdrop()
         Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            )
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+                .cyzerGlass(dialogShape, dialogFill),
+            shape = dialogShape,
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
                 modifier = Modifier

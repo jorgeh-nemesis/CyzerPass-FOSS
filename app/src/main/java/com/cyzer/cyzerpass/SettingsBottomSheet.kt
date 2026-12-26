@@ -94,7 +94,7 @@ fun SettingsItem(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Color(0xFF2EFC54),
+                    tint = CyzerColors.Accent,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -141,10 +141,10 @@ fun <T> ChipSelector(
                 onClick = { onOptionSelected(value) },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(10.dp),
-                color = if (isSelected) Color(0x152EFC54) else Color(0xFF1A1A1A),
+                color = if (isSelected) CyzerColors.AccentSoft else Color(0xFF1A1A1A),
                 border = BorderStroke(
                     1.dp,
-                    if (isSelected) Color(0x502EFC54) else Color(0xFF282828)
+                    if (isSelected) CyzerColors.AccentBorder else Color(0xFF282828)
                 )
             ) {
                 Box(
@@ -154,7 +154,7 @@ fun <T> ChipSelector(
                     Text(
                         text = label,
                         style = TextStyle(
-                            color = if (isSelected) Color(0xFF2EFC54) else Color(0xFFB0B0B0),
+                            color = if (isSelected) CyzerColors.Accent else Color(0xFFB0B0B0),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = JetBrainsMonoFontFamily
@@ -603,7 +603,7 @@ fun SettingsBottomSheet(
         Text(
             text = stringResource(R.string.settings),
             style = MaterialTheme.typography.headlineSmall,
-            color = Color(0xFF2EFC54),
+            color = CyzerColors.Accent,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(16.dp))
@@ -664,8 +664,8 @@ fun SettingsBottomSheet(
                     checked = biometricEnabled.value,
                     onCheckedChange = { toggleBiometric(it) },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color(0xFF2EFC54),
-                        checkedTrackColor = Color(0x302EFC54),
+                        checkedThumbColor = CyzerColors.Accent,
+                        checkedTrackColor = CyzerColors.AccentTrack,
                         uncheckedThumbColor = Color(0xFF888888),
                         uncheckedTrackColor = Color(0xFF333333)
                     )

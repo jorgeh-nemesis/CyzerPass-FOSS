@@ -37,7 +37,7 @@ fun HealthSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+        shape = CyzerSheetShape,
         containerColor = CyzerColors.Background
     ) {
         Column(

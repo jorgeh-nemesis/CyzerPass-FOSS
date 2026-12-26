@@ -9,10 +9,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -30,16 +33,44 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         applySecureWindowFlag()
 
-        // Read the saved language off the main thread, then apply it before
-        // composing. This replaces the previous runBlocking DataStore read.
-        lifecycleScope.launch {
-            val savedLanguage = LanguageManager.getLanguageFlow(applicationContext).first()
-            LanguageManager.applyLanguage(savedLanguage)
-            if (isFinishing || isDestroyed) return@launch
+        // Use the language mirror cached in SharedPreferences so the first frame no longer
+        // waits on a DataStore read. The old path still runs once for installs that have
+        // never written the mirror, and fills it for the next launch.
+        val cachedLanguage = LanguageManager.cachedLanguage(applicationContext)
+        if (cachedLanguage != null) {
+            LanguageManager.applyLanguage(cachedLanguage)
+            showContent()
+        } else {
+            lifecycleScope.launch {
+                val savedLanguage = LanguageManager.getLanguageFlow(applicationContext).first()
+                LanguageManager.cacheLanguage(applicationContext, savedLanguage)
+                LanguageManager.applyLanguage(savedLanguage)
+                if (isFinishing || isDestroyed) return@launch
+                showContent()
+            }
+        }
+    }
 
-            setContent {
-                CyzerPassTheme {
-                    Surface(modifier = Modifier.fillMaxSize()) {
+    private fun showContent() {
+        setContent {
+            CyzerPassTheme {
+                val glassBackdrop = remember { GlassBackdropController() }
+                val glassEnabled = rememberGlassEnabled()
+                // Blur our own content while a glass sheet/dialog is open. These
+                // windows stay translucent, so the blurred vault shows through the
+                // glass; on older devices the surfaces are flat and nothing blurs.
+                val blurModifier = if (glassEnabled && glassBackdrop.activeCount > 0) {
+                    Modifier.blur(GlassWindowBlurRadius, GlassWindowBlurRadius)
+                } else {
+                    Modifier
+                }
+                CompositionLocalProvider(LocalGlassBackdropController provides glassBackdrop) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(blurModifier)
+                            .cyzerAmbientBackground()
+                    ) {
                         val viewModel: MainViewModel = viewModel()
                         val isLocked by viewModel.isLocked.collectAsStateWithLifecycle()
 

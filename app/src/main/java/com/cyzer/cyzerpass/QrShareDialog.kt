@@ -46,14 +46,19 @@ fun QrShareDialog(
         }
     }
 
+    val dialogFill = rememberGlassSheetFill()
+
     Dialog(onDismissRequest = onDismiss) {
+        GlassWindowBackdrop()
+        val shape = RoundedCornerShape(24.dp)
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceTone),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                .padding(16.dp)
+                .cyzerGlass(shape, dialogFill),
+            shape = shape,
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(
                 modifier = Modifier

@@ -55,7 +55,11 @@ class AutofillUnlockActivity : AppCompatActivity() {
 
         setContent {
             CyzerPassTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .cyzerAmbientBackground()
+                ) {
                     AutofillUnlockScreen(
                         webDomain = webDomain,
                         appPackage = appPackage,

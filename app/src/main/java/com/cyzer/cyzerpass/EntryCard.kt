@@ -155,7 +155,7 @@ fun EntryCard(
                             contentDescription = stringResource(R.string.more_actions)
                         )
                     }
-                    DropdownMenu(
+                    GlassDropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
@@ -214,7 +214,7 @@ fun EntryCard(
                             contentDescription = stringResource(R.string.more_actions)
                         )
                     }
-                    DropdownMenu(
+                    GlassDropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
