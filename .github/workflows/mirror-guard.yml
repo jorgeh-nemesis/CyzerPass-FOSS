@@ -1,0 +1,35 @@
+# GitHub does not let a repository turn pull requests off, and the mirror
+# CyzerCorp/CyzerPass-FOSS is force-synced from this repository, so any PR
+# merged there would be overwritten on the next sync.
+#
+# This guard closes pull requests opened against the mirror and points the
+# author to the upstream repository. It is a no-op everywhere else.
+#
+# pull_request_target runs in the base repository context, but this workflow
+# never checks out or executes code from the pull request.
+
+name: Mirror PR guard
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  redirect:
+    name: Close PR on the mirror and redirect to upstream
+    if: github.repository == 'CyzerCorp/CyzerPass-FOSS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comment and close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body \
+            "Thanks! This repository is a read-only download mirror of https://github.com/jorgeh-nemesis/CyzerPass-FOSS, so pull requests opened here are closed automatically. Please open this change against the upstream repository instead — issues and reviews are handled there."
+          gh pr close "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"

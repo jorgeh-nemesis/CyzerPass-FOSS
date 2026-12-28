@@ -209,10 +209,18 @@ The **Cyzer Suite Icons** source SVGs for this app live in
 
 ## Download
 
-The latest signed APK is published on GitHub Releases:
+The latest signed APK is published on GitHub Releases in the Cyzer
+organization:
 
-* [Cyzer Pass v1.2.0](https://github.com/jorgeh-nemesis/CyzerPass-FOSS/releases/latest)
+* [CyzerCorp/CyzerPass-FOSS · latest release](https://github.com/CyzerCorp/CyzerPass-FOSS/releases/latest)
 * Asset: `CyzerPass-v1.2.0.apk`
+
+[`CyzerCorp/CyzerPass-FOSS`](https://github.com/CyzerCorp/CyzerPass-FOSS) is a
+read-only download mirror of
+[`jorgeh-nemesis/CyzerPass-FOSS`](https://github.com/jorgeh-nemesis/CyzerPass-FOSS).
+Branches, tags and releases are synced automatically by
+[`mirror.yml`](.github/workflows/mirror.yml); issues and pull requests are
+handled in the canonical repository. See [`docs/MIRROR.md`](docs/MIRROR.md).
 
 Cyzer Pass requires Android 7.0 or newer (`minSdk 24`). If you previously
 installed a debug build, uninstall it before installing the release APK;
@@ -239,7 +247,9 @@ The certificate digest printed by `apksigner` must match the fingerprint above.
 Developed and maintained by **Cyzer**.
 
 * Website: [cyzer.com.br](https://cyzer.com.br)
-* Source / Issues: [GitHub Repository](https://github.com/jorgeh-nemesis/CyzerPass-FOSS)
+* Source / Issues / Pull requests: [jorgeh-nemesis/CyzerPass-FOSS](https://github.com/jorgeh-nemesis/CyzerPass-FOSS)
+* Downloads: [CyzerCorp/CyzerPass-FOSS](https://github.com/CyzerCorp/CyzerPass-FOSS) (read-only mirror)
+* Mirror runbook: [`docs/MIRROR.md`](docs/MIRROR.md)
 
 ## License
 

@@ -1,0 +1,219 @@
+# Mirrors this repository to CyzerCorp/CyzerPass-FOSS.
+#
+#   canonical (development, issues, PRs):  jorgeh-nemesis/CyzerPass-FOSS
+#   mirror    (downloads and stars only):  CyzerCorp/CyzerPass-FOSS
+#
+# What is synced
+#   * every branch and tag (force-push + prune, so deleted branches/tags disappear)
+#   * GitHub Releases: title, notes, prerelease flag, "latest" flag and assets
+#
+# What is NOT synced
+#   * issues, pull requests, stars, forks, wiki, discussions (the mirror only
+#     serves downloads; mirror-guard.yml closes PRs opened there)
+#   * deletions of releases: a release deleted here stays on the mirror
+#
+# Trigger
+#   * push to any branch or tag            -> git mirror
+#   * release published / edited           -> git mirror + release sync
+#   * daily schedule                       -> git mirror (safety net)
+#   * workflow_dispatch (manual)           -> git mirror + one tag or all releases
+#
+# Required secret: MIRROR_TOKEN
+#   Fine-grained personal access token owned by the CyzerCorp organization
+#   (one shared token serves all four mirrors: CyzerPass-FOSS, CyzerGen-FOSS,
+#   CyzerNotes-FOSS, CyzerCalendar-FOSS; each workflow only writes to its own):
+#     Resource owner:  CyzerCorp (organization, NOT the personal account)
+#     Repositories:    the four CyzerCorp/*-FOSS mirrors, including CyzerCorp/CyzerPass-FOSS
+#     Permissions:     Contents: Read and write
+#                      Workflows: Read and write   (needed to sync .github/workflows)
+#                      Metadata: Read (automatic)
+#   Setup, rotation and recovery: docs/MIRROR.md
+#
+# Safety
+#   * never triggered by pull_request / pull_request_target, so fork code never
+#     runs with MIRROR_TOKEN
+#   * no third-party actions: only git and the preinstalled gh CLI
+#   * this workflow never writes to the upstream repository
+
+name: Mirror to CyzerCorp
+
+on:
+  push:
+    branches: ['**']
+    tags: ['**']
+  release:
+    types: [published, edited]
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to re-sync after publishing/editing it (optional)'
+        required: false
+        type: string
+      sync_all_releases:
+        description: 'Backfill every release, oldest to newest'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-cyzercorp
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: jorgeh-nemesis/CyzerPass-FOSS
+  MIRROR: CyzerCorp/CyzerPass-FOSS
+
+jobs:
+  mirror:
+    name: Git mirror (branches + tags)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Push all branches and tags to ${{ env.MIRROR }}
+        env:
+          SOURCE_TOKEN: ${{ github.token }}
+          MIRROR_TOKEN: ${{ secrets.MIRROR_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MIRROR_TOKEN:-}" ]; then
+            echo "::error::Secret MIRROR_TOKEN is not set. Follow docs/MIRROR.md."
+            exit 1
+          fi
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          git init --bare --quiet "$work/upstream.git"
+          cd "$work/upstream.git"
+          # Fetch only branches and tags; PR refs and other hidden refs are never mirrored.
+          git fetch --quiet --prune \
+            "https://x-access-token:${SOURCE_TOKEN}@github.com/${UPSTREAM}.git" \
+            '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
+          # --mirror force-updates moved refs and deletes refs that no longer exist here.
+          git push --quiet --mirror \
+            "https://x-access-token:${MIRROR_TOKEN}@github.com/${MIRROR}.git"
+          count="$(git for-each-ref --format='%(refname)' refs/heads refs/tags | wc -l)"
+          echo "Mirrored ${count} ref(s) to ${MIRROR}."
+          git for-each-ref --format='  %(objectname:short) %(refname)' refs/heads refs/tags
+
+  releases:
+    name: GitHub Releases mirror
+    needs: mirror
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag || '' }}
+      SYNC_ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.sync_all_releases || false }}
+    steps:
+      - name: Sync release notes and assets to ${{ env.MIRROR }}
+        env:
+          SOURCE_TOKEN: ${{ github.token }}
+          MIRROR_TOKEN: ${{ secrets.MIRROR_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MIRROR_TOKEN:-}" ]; then
+            echo "::error::Secret MIRROR_TOKEN is not set. Follow docs/MIRROR.md."
+            exit 1
+          fi
+
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+
+          # Upstream reads use the short-lived GITHUB_TOKEN (read-only, this repo).
+          upstream() { GH_TOKEN="$SOURCE_TOKEN" gh "$@" -R "$UPSTREAM"; }
+          # Mirror writes use MIRROR_TOKEN, which is scoped to CyzerCorp/CyzerPass-FOSS only.
+          mirror() { GH_TOKEN="$MIRROR_TOKEN" gh "$@"; }
+
+          sync_one() {
+            local tag="$1" meta name prerelease latest latest_flag body_file existing rel_id old
+            local asset_dir="$work/assets/$tag"
+            mkdir -p "$asset_dir"
+            body_file="$work/body-$tag.md"
+
+            echo "::group::release $tag"
+            if ! meta="$(upstream api "repos/$UPSTREAM/releases/tags/$tag" 2>/dev/null)"; then
+              echo "No release on $UPSTREAM for tag $tag yet (tag-only mirror); nothing to sync."
+              echo "::endgroup::"
+              return 0
+            fi
+
+            name="$(jq -r '.name // .tag_name' <<<"$meta")"
+            printf '%s' "$meta" | jq -r '.body // ""' > "$body_file"
+            prerelease="$(jq -r '.prerelease' <<<"$meta")"
+            latest="$(upstream release view "$tag" --json isLatest --jq '.isLatest' 2>/dev/null || echo false)"
+            latest_flag="$([ "$latest" = "true" ] && echo true || echo false)"
+
+            # 1. Create or update the release itself (notes, title, flags).
+            if existing="$(mirror api "repos/$MIRROR/releases/tags/$tag" 2>/dev/null)"; then
+              rel_id="$(jq -r '.id' <<<"$existing")"
+              mirror api -X PATCH "repos/$MIRROR/releases/$rel_id" \
+                -f name="$name" \
+                -F body=@"$body_file" \
+                -F prerelease="$prerelease" \
+                -f make_latest="$latest_flag" >/dev/null
+              echo "Updated release #$rel_id ($name)."
+            else
+              rel_id="$(mirror api -X POST "repos/$MIRROR/releases" \
+                -f tag_name="$tag" \
+                -f name="$name" \
+                -F body=@"$body_file" \
+                -F draft=false \
+                -F prerelease="$prerelease" \
+                -f make_latest="$latest_flag" --jq '.id')"
+              echo "Created release #$rel_id ($name)."
+            fi
+
+            # 2. Download the upstream assets.
+            upstream release download "$tag" --dir "$asset_dir" --clobber
+
+            # 3. Remove mirror assets that no longer exist upstream.
+            while IFS= read -r old; do
+              [ -n "$old" ] || continue
+              if [ ! -f "$asset_dir/$old" ]; then
+                mirror release delete-asset "$tag" "$old" -R "$MIRROR" --yes >/dev/null
+                echo "Removed stale asset: $old"
+              fi
+            done < <(mirror api "repos/$MIRROR/releases/tags/$tag" --jq '.assets[].name')
+
+            # 4. Upload / replace assets (same name = overwrite).
+            local files=()
+            while IFS= read -r -d '' f; do files+=("$f"); done \
+              < <(find "$asset_dir" -maxdepth 1 -type f -print0)
+            if [ "${#files[@]}" -gt 0 ]; then
+              mirror release upload "$tag" "${files[@]}" -R "$MIRROR" --clobber >/dev/null
+              echo "Uploaded ${#files[@]} asset(s): $(printf '%s ' "${files[@]##*/}")"
+            else
+              echo "No assets to upload."
+            fi
+            echo "::endgroup::"
+          }
+
+          case "${GITHUB_EVENT_NAME}" in
+            release)
+              sync_one "${RELEASE_TAG}"
+              ;;
+            workflow_dispatch)
+              if [ "${SYNC_ALL}" = "true" ]; then
+                # Oldest first so the "latest" flag ends up on the same release as upstream.
+                while IFS= read -r tag; do
+                  [ -n "$tag" ] && sync_one "$tag"
+                done < <(upstream release list --limit 100 --exclude-drafts \
+                           --json tagName --jq '.[].tagName' | tac)
+              elif [ -n "${RELEASE_TAG}" ]; then
+                if ! upstream api "repos/$UPSTREAM/releases/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+                  echo "::error::No release on $UPSTREAM for tag $RELEASE_TAG."
+                  exit 1
+                fi
+                sync_one "$RELEASE_TAG"
+              else
+                echo "Nothing selected: pass the 'tag' input or enable 'sync_all_releases'."
+              fi
+              ;;
+            *)
+              echo "No release sync for event $GITHUB_EVENT_NAME."
+              ;;
+          esac
