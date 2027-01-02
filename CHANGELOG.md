@@ -4,7 +4,13 @@ All notable changes to Cyzer Pass are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.3.0] - 2027-01-01
+
+### Changed
+
+- Vault entry cards and category chips now use quiet frosted panels over the ambient
+  signal-green blooms (translucent obsidian fill, soft top sheen and hairline edge) instead of
+  opaque flat surfaces. Android 11 and older keep the flat fallback.
 
 ## [1.2.0] - 2026-12-26
 

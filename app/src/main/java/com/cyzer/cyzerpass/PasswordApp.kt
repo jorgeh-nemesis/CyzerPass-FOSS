@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -757,7 +758,7 @@ private fun CategoryChip(
     count: Int? = null
 ) {
     val containerColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary else CyzerColors.Surface,
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else CyzerColors.GlassLayerFill,
         animationSpec = tween(180),
         label = "chipContainerColor"
     )
@@ -784,7 +785,8 @@ private fun CategoryChip(
             ),
         shape = RoundedCornerShape(50),
         color = containerColor,
-        contentColor = contentColor
+        contentColor = contentColor,
+        border = if (selected) null else BorderStroke(1.dp, CyzerColors.GlassLayerBorder)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),

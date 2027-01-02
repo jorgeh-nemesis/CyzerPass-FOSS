@@ -1,6 +1,5 @@
 package com.cyzer.cyzerpass
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -56,13 +55,13 @@ fun EntryCard(
     showDragHandle: Boolean = false,
     dragHandleModifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = SurfaceTone
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, CyzerColors.Outline)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .cyzerFrostedPanel(
+                shape = RoundedCornerShape(16.dp),
+                base = CyzerColors.GlassPanelFillStrong
+            )
     ) {
         Row(
             modifier = Modifier

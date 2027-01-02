@@ -24,8 +24,8 @@ android {
         applicationId = "com.cyzer.cyzerpass"
         minSdk = 24
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.2.0"
+        versionCode = 7
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -60,6 +60,10 @@ android {
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("debug")
+            // Side-by-side with the release app so UI previews never require uninstalling
+            // (and wiping the Keystore-backed data of) the user's installed build.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
         }
         release {
             // Same reasoning: only attach the release signing config when it's actually
