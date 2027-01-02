@@ -4,6 +4,14 @@ All notable changes to Cyzer Pass are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2027-01-02
+
+### Reverted
+
+- Restored the flat vault entry cards and category chips from v1.2.0, reverting the frosted
+  panels and ambient bloom changes introduced in v1.3.0. Debug builds keep the `.debug`
+  application ID suffix and `-debug` version suffix from v1.3.0 for side-by-side installation.
+
 ## [1.3.0] - 2027-01-01
 
 ### Changed

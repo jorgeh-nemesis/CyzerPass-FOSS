@@ -4,7 +4,7 @@ An offline-first Android password manager built with Kotlin and Jetpack Compose.
 
 Cyzer Pass stores credentials in a local encrypted vault. The app operates completely isolated from the network—no cloud syncing, no remote backup, and zero telemetry.
 
-Current version: **1.3.0** (versionCode 7) · Android 7.0+ (`minSdk 24`) · `targetSdk 36`.
+Current version: **1.3.1** (versionCode 8) · Android 7.0+ (`minSdk 24`) · `targetSdk 36`.
 
 ## Screenshots
 
@@ -213,7 +213,7 @@ The latest signed APK is published on GitHub Releases in the Cyzer
 organization:
 
 * [CyzerCorp/CyzerPass-FOSS · latest release](https://github.com/CyzerCorp/CyzerPass-FOSS/releases/latest)
-* Asset: `CyzerPass-v1.3.0.apk`
+* Asset: `CyzerPass-v1.3.1.apk`
 
 [`CyzerCorp/CyzerPass-FOSS`](https://github.com/CyzerCorp/CyzerPass-FOSS) is a
 read-only download mirror of
@@ -237,7 +237,7 @@ Verify a download:
 
 ```bash
 sha256sum -c SHA256SUMS.txt
-apksigner verify --print-certs CyzerPass-v1.3.0.apk
+apksigner verify --print-certs CyzerPass-v1.3.1.apk
 ```
 
 The certificate digest printed by `apksigner` must match the fingerprint above.

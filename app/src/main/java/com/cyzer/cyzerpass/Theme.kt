@@ -72,24 +72,8 @@ object CyzerColors {
     // Secondary translucent layers for controls nested inside a glass surface.
     val GlassLayerFill = Color(0x12FFFFFF)
     val GlassLayerBorder = Color(0x1FFFFFFF)
-    // Quiet frosted panels for vault/health/settings cards: translucent obsidian fill
-    // with a nearly invisible sheen and hairline border so the green ambient blooms
-    // show through softly instead of the card reading as an opaque slab.
-    val GlassPanelFill = Color(0xA60B100D)
-    val GlassPanelFillStrong = Color(0xBF0B100D)
-    val GlassPanelSheenTop = Color(0x0DFFFFFF)
-    val GlassPanelSheenMid = Color(0x03FFFFFF)
-    val GlassPanelSheenBottom = Color(0x1A000000)
-    val GlassPanelBorderTop = Color(0x26FFFFFF)
-    val GlassPanelBorderMid = Color(0x12FFFFFF)
-    val GlassPanelBorderBottom = Color(0x0AFFFFFF)
-    val GlassPanelTopEdge = Color(0x1FFFFFFF)
     val AmbientGlow = Color(0x1700CF6A)
     val AmbientGlowSoft = Color(0x0F00CF6A)
-    val PanelBloomPrimary = Color(0x2400CF6A)
-    val PanelBloomPrimarySoft = Color(0x1200CF6A)
-    val PanelBloomSecondary = Color(0x1A06B051)
-    val PanelBloomSecondarySoft = Color(0x0D06B051)
     // Lock-screen blooms: slightly denser than the ambient glows so the Haze blur on
     // the unlock card has a visible frosted edge to diffuse.
     val LockBloomPrimary = Color(0x3800CF6A)

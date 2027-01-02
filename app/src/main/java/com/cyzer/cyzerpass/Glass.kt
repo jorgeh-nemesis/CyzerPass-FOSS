@@ -104,98 +104,27 @@ fun Modifier.cyzerGlass(
         }
 }
 
-/**
- * Quiet frosted panel for inline cards: translucent obsidian fill, faint vertical sheen,
- * hairline border and a short top-edge highlight. No blur pass is needed because it sits
- * over the ambient canvas, so it scrolls cheaply in lists. Mirrors Cyzer Gen's cards.
- */
-@Composable
-fun Modifier.cyzerFrostedPanel(
-    shape: Shape,
-    base: Color = CyzerColors.GlassPanelFill,
-    borderWidth: Float = 1f,
-): Modifier {
-    val fill = if (rememberGlassEnabled()) base else CyzerColors.SurfaceElevated
-    return this
-        .clip(shape)
-        .drawWithCache {
-            val outline = shape.createOutline(size, layoutDirection, this)
-            val border = borderWidth.dp.toPx()
-            val sheen =
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to CyzerColors.GlassPanelSheenTop,
-                        0.45f to CyzerColors.GlassPanelSheenMid,
-                        1f to CyzerColors.GlassPanelSheenBottom,
-                    ),
-                    startY = 0f,
-                    endY = size.height,
-                )
-            val line =
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to CyzerColors.GlassPanelBorderTop,
-                        0.5f to CyzerColors.GlassPanelBorderMid,
-                        1f to CyzerColors.GlassPanelBorderBottom,
-                    ),
-                    startY = 0f,
-                    endY = size.height,
-                )
-            val borderPath = Path().apply { addOutline(outline) }
-            onDrawBehind {
-                drawOutline(outline, fill)
-                drawOutline(outline, sheen)
-                drawPath(borderPath, line, style = Stroke(width = border))
-                drawLine(
-                    color = CyzerColors.GlassPanelTopEdge,
-                    start = Offset(size.width * 0.18f, border),
-                    end = Offset(size.width * 0.82f, border),
-                    strokeWidth = border,
-                )
-            }
-        }
-}
-
 /** Rounded-top sheet shape shared by the modal sheets. */
 val CyzerSheetShape: Shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
 
-/**
- * Static ambient backdrop: obsidian canvas with soft signal-green blooms. The blooms
- * are what the frosted panels diffuse/tint, so they sit low on the screen and along
- * the edges where cards can pick them up without ever competing with text.
- */
+/** Static ambient backdrop: near-black with two faint signal-green blooms. */
 fun Modifier.cyzerAmbientBackground(): Modifier =
     drawWithCache {
         val topGlow =
             Brush.radialGradient(
-                colorStops = arrayOf(
-                    0f to CyzerColors.PanelBloomPrimary,
-                    0.45f to CyzerColors.PanelBloomPrimarySoft,
-                    1f to Color.Transparent,
-                ),
-                center = Offset(size.width * 0.14f, size.height * 0.10f),
-                radius = size.width * 0.82f,
-            )
-        val lowerGlow =
-            Brush.radialGradient(
-                colorStops = arrayOf(
-                    0f to CyzerColors.PanelBloomSecondary,
-                    0.5f to CyzerColors.PanelBloomSecondarySoft,
-                    1f to Color.Transparent,
-                ),
-                center = Offset(size.width * 0.88f, size.height * 0.82f),
-                radius = size.width * 0.85f,
+                colors = listOf(CyzerColors.AmbientGlow, Color.Transparent),
+                center = Offset(size.width * 0.12f, size.height * 0.02f),
+                radius = size.width * 1.05f,
             )
         val bottomGlow =
             Brush.radialGradient(
                 colors = listOf(CyzerColors.AmbientGlowSoft, Color.Transparent),
-                center = Offset(size.width * 0.20f, size.height * 0.98f),
-                radius = size.width * 0.72f,
+                center = Offset(size.width * 0.92f, size.height * 0.98f),
+                radius = size.width * 0.8f,
             )
         onDrawBehind {
             drawRect(CyzerColors.Background)
             drawRect(topGlow)
-            drawRect(lowerGlow)
             drawRect(bottomGlow)
         }
     }
